@@ -1,0 +1,980 @@
+# VendX Auction — Vendor (Supplier) Mobile API Spec
+
+**Audience:** Google AI Studio / mobile UI generators  
+**Scope:** Auction **Vendor side only** (supplier). Do **not** build buyer/user admin screens.  
+**Base path:** `{AUCTION_HOST}` (Catalyst auction app), e.g. `https://{domain}/auction`  
+**Auth:** Session cookie after login. Most calls require an authenticated vendor session (`user_auth.type = vendor`). Optional email-link login uses `vendor_email_login` (invite key).
+
+---
+
+## 1. Product summary (for UI)
+
+Vendor uses the app to:
+
+1. See **Ongoing** and **Completed** auctions they are invited to  
+2. Open an auction **Dashboard** (live timer, rank, L1/H1, last bid)  
+3. Accept **Terms & Conditions** before bidding  
+4. Place **Qualifying Bid (QB)** and/or live **Auction Bid**  
+5. View **bid history**, **item ranks**, **graphs**, **specifications**, **chat**  
+6. Special flows: **Dutch** (accept next price / place dutch bid), **Knock Out** (accept KO bid), **Sequential** item auctions  
+
+---
+
+## 2. Enumerations (use these labels in UI)
+
+### Auction stage (`auction_rfq_stage`)
+
+| Code | Label |
+|------|--------|
+| 10 | Partial |
+| 20 | Waiting for QB Start |
+| 30 | QB Ongoing |
+| 40 | Waiting For Auction Start |
+| 50 | Auction Started |
+| 60 | Auction Ended |
+| 70 | Auction Terminated |
+
+**Vendor can bid when stage is 30 (QB) or 50 (live auction)** (subject to rules / T&C / qualification).
+
+### Auction type / direction (`auction_type`)
+
+| Code | Label | Meaning |
+|------|--------|---------|
+| 10 | Forward | Highest bid wins (H1) |
+| 20 | Reverse | Lowest bid wins (L1) |
+
+### Auction category / style (`auction_category`)
+
+| Code | Label |
+|------|--------|
+| 10 | Pure English |
+| 20 | English |
+| 30 | Dutch |
+| 40 | Knock Out |
+
+### Auction basis / product type (`auction_product_type`)
+
+| Code | Label |
+|------|--------|
+| 10 | Product (lot) |
+| 20 | Category |
+| 30 | Itemize (line items) |
+
+### Practice flag (`auction_practice`)
+
+| Code | Label |
+|------|--------|
+| 10 | Practice |
+| 20 | Live |
+
+### Terms & conditions (`tc_status` / vendor T&C check)
+
+| Code | Meaning |
+|------|---------|
+| 10 | Not accepted yet (show T&C modal) |
+| 20 | Accepted (`auction_rfq_vendor_terms_condition_check`) |
+
+### Bid codes
+
+| Field | Codes |
+|-------|--------|
+| `auction_bid_type` | 10 = Qualifying Bid, 20 = Bid |
+| `auction_bid_category` | 10 = Online, 20 = Offline |
+| `auction_bid_stage` | 10 = valid/active |
+| `auction_rfq_qb_required` | 10 = QB required, 20 = not required |
+| `auction_rfq_status` | 10 = running, other = paused |
+| Vendor stage | 10 = OK, 20 = suspended |
+| Vendor status | 10 = OK, 20 = disqualified |
+| `mute_notification` | `Y` / `N` |
+| Sequence stage | 10 = pending, 20 = ongoing, 30 = completed |
+
+### Yes/No style flags (common)
+
+| Code | Meaning |
+|------|---------|
+| 10 | Yes / On / Show |
+| 20 | No / Off / Hide |
+
+### Chat type (`chat_type`)
+
+| Code | Meaning |
+|------|---------|
+| 10 | 1:1 chat |
+| 20 | Group / broadcast |
+
+---
+
+## 3. Mobile screens to design
+
+| # | Screen | Purpose |
+|---|--------|---------|
+| 1 | Login / Secure link | Vendor credentials or email invite link (`?v=...`) + optional OTP |
+| 2 | Ongoing Auctions | Paginated list, filters, countdown |
+| 3 | Completed Auctions | Paginated historical list |
+| 4 | Auction Dashboard | Header: name, stage, timers, rank, mute notifications |
+| 5 | Bid Form | Submit QB / live bid (lot or itemize) |
+| 6 | Quick Bid (optional) | Compact bid for English/Dutch |
+| 7 | Bid History | Vendor’s bids + item subgrid |
+| 8 | Rank / Item Rank | Current ranks & amounts |
+| 9 | Terms & Conditions | Accept before first bid |
+| 10 | Specifications | View/download specs |
+| 11 | Chat | Buyer ↔ vendor messages |
+| 12 | Dutch accept | Accept current dutch price |
+| 13 | Knock Out accept | Accept KO bid |
+| 14 | Pending sequences | Sequential auction pending items |
+| 15 | Help / FAQ | Static help |
+
+---
+
+## 4. Auth & session
+
+### Login entry query params (`GET /auction/` or `/`)
+
+| Param | Meaning |
+|-------|---------|
+| `id` | Existing `vendx_sess_id` (credential session from main VendX) |
+| `v` | Secure email invite key → vendor link login |
+| `vm` | Encrypted `rfqId_sessionId` (post-OTP / new UI deep link) |
+| `rfq_id` | Optional deep-link into dashboard |
+
+### Flow A — Credential vendor (`type=vendor`)
+
+1. Client arrives with `?id=<vendx_sess_id>` (or existing session cookie).  
+2. Server authenticates session → cookie `sessionID` = `vendx_sess_id`.  
+3. Lands on **`/supplier/ongoingra`**, or dashboard if `vm` matches RFQ.
+
+### Flow B — Secure email link (`?v=<invite_key>`)
+
+1. Session `user_auth.type = vendor_login`, store invite as `vendor_login.v`.  
+2. Resolve invite → `rfq_id`, `vendor_id`, `buyer_id`.  
+3. **OTP** if required → `/otp_verification.html?session_id=...&from_mail=1&target_cgi=auction&auction_url=/auction/?v=...`  
+4. New UI: encrypt `rfq_id_sessionId` as `vm`, redirect `/auction?vm=...` → dashboard.  
+5. Pass invite key as **`vendor_email_login`** on many dashboard JSON calls.
+
+### Session context (retain on device)
+
+```json
+{
+  "user_id": 12345,
+  "type": "vendor",
+  "buyer_id": 4,
+  "base_currency": "INR",
+  "buyer_local_currency": "INR",
+  "zone_name": "Asia/Kolkata",
+  "time_abb": "IST",
+  "offset": 330,
+  "account_name": "...",
+  "business_group_name": "...",
+  "vendx_sess_id": "...",
+  "cvl_gl_vendor_id": "...",
+  "vendor_email_login": "optional-invite-key"
+}
+```
+
+**All API calls:** send Catalyst session cookie (`sessionID` / `vendx_sess_id`). Failed auth often returns HTML error page — treat as logout.
+
+---
+
+## 5. Existing vendor web APIs (real endpoints)
+
+> Content-Type for POST bodies: `application/x-www-form-urlencoded` (jQuery-style).  
+> Success JSON uses Catalyst `View::JSON` (fields at top level).  
+> Some endpoints return **HTML fragments** (noted). For pure mobile, prefer JSON endpoints or wrap HTML ones.
+
+---
+
+### 5.1 Utility
+
+#### `GET|POST /utility/get_server_epoch`
+
+Sync device clock with server.
+
+**Params:** `tz` (optional)
+
+**Response:**
+```json
+{
+  "epoch": 1730000000000,
+  "offset": 330,
+  "time_abb": "IST",
+  "server_time": "2025-11-30T11:22:33"
+}
+```
+
+#### `POST /utility/get_login_detail` → JSON
+
+Chat credentials for vendor.
+
+```json
+{
+  "logid": "...",
+  "userid": 12345,
+  "vendorname": "...",
+  "chat_account_name": "...",
+  "valid_action": 1
+}
+```
+
+---
+
+### 5.2 Ongoing auctions list
+
+#### `POST /supplier/ongoingra/ongoing_rfq_list`
+
+**Params (jqGrid style):**
+
+| Param | Type | Description |
+|-------|------|-------------|
+| page | int | Page number |
+| rows | int | Page size |
+| from_period | date `YYYY-MM-DD` | Created-from (default ~1 year ago) |
+| to_period | date `YYYY-MM-DD` | Created-to (default today) |
+| filters | JSON string | jqGrid filters (optional) |
+| r2a_filter_flag | string | RFQ-to-Auction filter |
+
+**Filter fields (inside `filters.rules[]`):**  
+`auction_rfq_stage`, `auction_rfq_inquiry_number`, `auction_type`, `auction_product_type`, `auction_category`, `auction_practice`, `auction_rfq_product_name`, `auction_name`, `auction_r2a_inquiry_number`, `r2a_auction`
+
+**Default ongoing stages:** `20, 30, 40, 50`
+
+**Response:**
+```json
+{
+  "page": 1,
+  "total": 5,
+  "records": 42,
+  "rows": [
+    {
+      "id": 1,
+      "cell": [
+        "",
+        1001,
+        "AUC-2025-001",
+        "Steel coil auction",
+        "Auction Started",
+        "<div id='auction_time_remaining_1001'>...</div>",
+        "HR Coil",
+        "RFQ-99",
+        "100 MT",
+        "Yes",
+        "English",
+        "Itemize",
+        "Reverse",
+        "01-11-2025 10:00 IST",
+        "01-11-2025 12:00 IST",
+        "01-11-2025 14:00 IST",
+        "01-11-2025 18:00 IST",
+        "NA",
+        "NA",
+        "NA",
+        "NA",
+        "Live",
+        1,
+        "",
+        10,
+        "01-10-2025 09:00 IST"
+      ]
+    }
+  ]
+}
+```
+
+**New UI `cell` index map:**
+
+| Index | Field |
+|------:|-------|
+| 1 | `rfq_id` (`auction_rfq_details_id`) |
+| 2 | Inquiry / auction number |
+| 3 | Auction name |
+| 4 | Stage label |
+| 5 | Time remaining placeholder |
+| 6 | Product name |
+| 7 | R2A inquiry number |
+| 8 | Quantity + unit |
+| 9 | R2A Yes/No |
+| 10 | Category label |
+| 11 | Bases (Product/Category/Itemize) |
+| 12 | Type (Forward/Reverse) |
+| 13 | QB start |
+| 14 | QB end |
+| 15 | Auction start |
+| 16 | Auction end |
+| 17–20 | Rank / L1 / Last bid / Action placeholders |
+| 21 | Practice/Live |
+| 22 | `validate_bid_count` (has prior QB?) |
+| 23 | MS icon HTML |
+| 24 | Status code |
+| 25 | Created time |
+
+**UI action:** tap row → open Dashboard with `rfq_id`.
+
+#### `POST /supplier/ongoingra/update_rfq_stage` → JSON
+
+Poll whether any RFQ stage changed (MD5 of stage list).
+
+**Params:** `md5_hexdigest` (previous digest)
+
+```json
+{ "error": 0, "md5_hexdigest": "..." }
+```
+
+- `error: 0` → stages **changed** → reload list  
+- `error: 1` → unchanged  
+
+#### `POST /supplier/ongoingra/update_session_details` → JSON
+
+Keep-alive / remap SessionLog. Response: `{ "status": "success" }`.
+
+---
+
+### 5.3 Completed auctions list
+
+#### `POST /supplier/completedra/completed_rfq_list`
+
+Same request shape as ongoing. Default stages **`[60, 70]`**. Supports `sidx` / `sord`.
+
+**New UI `cell` index map (completed):**
+
+| Index | Field |
+|------:|-------|
+| 0 | `rfq_id` |
+| 1 | Inquiry number |
+| 2 | Auction name |
+| 3 | Stage (Ended / Terminated) |
+| 4 | Product name |
+| 5 | R2A inquiry |
+| 6 | Qty + unit |
+| 7 | R2A Yes/No |
+| 8–10 | Category / basis / type |
+| 11–14 | QB/RA dates |
+| 15–18 | NA placeholders |
+| 19 | Practice/Live |
+| 20 | MS icon |
+
+---
+
+### 5.4 Auction dashboard (page + live APIs)
+
+#### `GET|POST /supplier/radeshboard` (HTML page)
+
+**Params:** `rfq_id` (required), optional `vendor_email_login`, `vm`
+
+Use for web; for mobile use the JSON helpers below after having `rfq_id`.
+
+---
+
+#### `POST /supplier/radeshboard/get_rfq_auction_dates` → JSON
+
+Refresh timers / sequence windows.
+
+**Params:** `rfq_id`, `vendor_email_login` (optional)
+
+**Response:**
+```json
+{
+  "auction_qb_start_date": "2025-11-30 10:00:00",
+  "auction_qb_end_date": "2025-11-30 12:00:00",
+  "auction_start_date": "2025-11-30 14:00:00",
+  "auction_end_date": "2025-11-30 18:00:00",
+  "auction_validity_date": "2025-12-05 18:00:00",
+  "auction_dutch_bid_accepted": null,
+  "sequence_details": {},
+  "ongoing_sequence_end_time": ""
+}
+```
+
+---
+
+#### `POST /supplier/radeshboard/get_updated_rfq_details` → JSON
+
+Poll after buyer edits auction.
+
+**Params:** `rfq_id`, optional `vendor_id`, `vendor_email_login`
+
+**Response (shape):**
+```json
+{
+  "rfq_details": {
+    "auction_rfq_details_id": 1001,
+    "auction_rfq_inquiry_number": "AUC-2025-001",
+    "auction_rfq_auction_name": "...",
+    "auction_rfq_stage": 50,
+    "auction_rfq_qb_required": 10,
+    "auction_rfq_qb_start_date": "...",
+    "auction_rfq_qb_end_date": "...",
+    "auction_rfq_auction_start_date": "...",
+    "auction_rfq_auction_end_date": "...",
+    "auction_rfq_product_name": "...",
+    "auction_rfq_terminated_date": null
+  },
+  "auction_rules": {
+    "auction_type": 20,
+    "auction_product_type": 30,
+    "auction_show_bidding_graph": 10,
+    "auction_tolerance_value": "...",
+    "auction_tolerance_percentage": "...",
+    "auction_tolerance_type": "...",
+    "auction_tolerance_flag": "...",
+    "auction_show_tolerance_to_supplier": 10,
+    "auction_supplier_tolerance_flag": "...",
+    "auction_supplier_tolerance_percentage": "...",
+    "auction_supplier_tolerance_value": "...",
+    "auction_start_price_value": "...",
+    "auction_show_start_price": 10,
+    "auction_reserve_price_value": "...",
+    "auction_base_line_price_value": "..."
+  },
+  "buyer_local_currency": "INR"
+}
+```
+
+---
+
+#### `POST /supplier/radeshboard/get_vendor_bid_details` → **HTML**
+
+**Params:** `rfq_id`, `vendor_id`  
+Returns HTML snippet of last bid / rank panel.  
+*Mobile: prefer `get_supplier_rank` + history JSON instead.*
+
+---
+
+#### `POST /supplier/radeshboard/get_supplier_rank` → JSON
+
+**Params:** `rfq_id`, `vendor_id` (**auction vendor details / nego id**, not always account VendorID)
+
+```json
+{
+  "bid_type": "Qualifying Bid",
+  "bid_category": "Online",
+  "buyer_local_currency": "INR",
+  "landed_cost": 125000,
+  "landed_value": 125000,
+  "vendor_rank": "2"
+}
+```
+
+---
+
+#### `POST /supplier/radeshboard/get_auction_lowest_bid_details` → JSON
+
+**Params:** `rfq_id`, optional `vendor_email_login`
+
+```json
+{
+  "lowest_bid_detail": 98000,
+  "auction_stage": "Auction Started (Practice)",
+  "auction_type_text": "Lowest Bid:"
+}
+```
+
+`lowest_bid_detail` may be `null` if rule hides L1/H1 from supplier.
+
+---
+
+#### `POST /supplier/radeshboard/mute_unmute_save_details` → JSON
+
+**Params:**
+
+| Param | Values |
+|-------|--------|
+| rfq_id | int |
+| mute_notification_flag | `Y` / `N` |
+
+---
+
+#### `POST /supplier/radeshboard/vendor_internet_connection_log` → JSON
+
+**Params:** `vendor_id`, `rfq_id`, `rfq_name`, optional `lost_time`
+
+---
+
+### 5.5 Bidding
+
+#### `POST /supplier/radeshboard/vendor_bid_action` → mostly **HTML** bid form
+
+Opens bid / quick-bid form for stage.
+
+**Key params:**
+
+| Param | Description |
+|-------|-------------|
+| rfq_id | Auction RFQ id |
+| auction_stage | Current stage (30 or 50) |
+| quick_bid | `10` for quick bid mode |
+| call_from_for_bid_from | e.g. `supplier_radeshboard` |
+| vendor_email_login | optional invite key |
+| validate_bid_count | whether QB already exists |
+| bid_form_flag | form variant |
+| NewUi | UI flag |
+
+---
+
+#### `POST /supplier/radeshboard/save_bid_details` → JSON
+
+Submit bid (English / product / itemize).
+
+**Core params:**
+
+| Param | Description |
+|-------|-------------|
+| rfq_id | required |
+| vendor_id | required (or from session / email login) |
+| vendor_email_login | optional |
+| bid_category | omit for online; `offline_bid` for offline (buyer permission) |
+| Dynamic bid field names | Per auction template (rate, tax, landed cost, etc.) |
+| Itemize fields | Per `auction_category_item_mapping_id` |
+
+**Success / error response pattern:**
+```json
+{
+  "error": 0,
+  "email": "",
+  "message": "Bid submitted successfully",
+  "rfq_id": 1001,
+  "validate_bid_count": 1,
+  "auction_stage": 50
+}
+```
+```json
+{
+  "error": 1,
+  "message": "Bid must be lower than current L1 by minimum decrement"
+}
+```
+
+Validation includes: stage window, T&C accepted, not disqualified/suspended, start/reserve/tolerance rules, multiplier rules, sequential sealing, dutch/knockout constraints. May fire realtime `bid` notify.
+
+---
+
+#### `POST /supplier/radeshboard/save_bid_details_dutch` → JSON
+
+Dutch accept — `landed_cost` must equal current `auction_rfq_ongoing_price`.
+
+**Params:** `rfq_id`, `vendor_id`, `is_dutch_auction` (= `30`), `landed_cost`, `auction_stage`, optional `vendor_email_login`
+
+```json
+{ "error": 0, "rfq_id": 1001, "auction_stage": 60 }
+```
+```json
+{ "error": 1, "message": "Bid already Accepted by Vendor!" }
+```
+```json
+{ "error": 2, "message": "Bid values have been changed..." }
+```
+
+On success: auction ends (stage 60), fires realtime `bid_accepted`.
+
+---
+
+#### `POST /supplier/radeshboard/accept_knock_out_bid` → JSON
+
+**Params:** `rfq_id`, `vendor_id`, `is_ko_auction` (= `40`), `landed_cost`, optional `vendor_email_login`
+
+```json
+{ "error": 0, "message": "Bid Accepted Successfully!" }
+```
+```json
+{ "error": 1, "reload": 1, "message": "reason1,reason2" }
+```
+
+May fire realtime `ko_bid_accepted`.
+
+---
+
+#### Shared buyer helpers still called by vendor UI (timers / Dutch / KO)
+
+| Path | Use |
+|------|-----|
+| `/user/radashboard/get_dutch_auction_details` | Poll Dutch clock/price |
+| `/user/radashboard/get_knockout_auction_details` | KO interval/price |
+| `/user/radashboard/get_interval_server_epoch_knockout` | KO timer |
+| `/user/radashboard/get_increment_server_epoch` | Dutch increment timer |
+| `/user/radashboard/knockout_vendor_bid_details` | KO vendor grid |
+| `/user/radashboard/get_auction_items_detail` | Items |
+| `/user/radashboard/itemize_tolerance_details` | Tolerance display |
+| `/user/ongoingra/desc_landed_cost` | Landed cost breakdown |
+| `/user/radashboard/insert_chat_log` | Persist chat message |
+
+---
+
+#### `POST /supplier/radeshboard/get_latest_valid_bid_amount_detail` → JSON
+
+Used by bid form to show “next valid bid”, traffic light, ranks.
+
+**Params:** `rfq_id`, `rfq_stage`, optional `vendor_email_login`, `quick_bid`, `vendor_id`
+
+---
+
+#### `POST /supplier/radeshboard/check_vendor_bid_alert` → JSON
+
+Pre-submit warnings / confirmations.
+
+---
+
+### 5.6 History, items, ranks, graphs
+
+| Method | Path | Params | Returns |
+|--------|------|--------|---------|
+| POST | `/supplier/radeshboard/rfq_bidding_history` | `rfq_id`, page/rows | jqGrid JSON |
+| POST | `/supplier/radeshboard/get_vendor_item_rank_bid` | `rfq_id`, … | jqGrid JSON |
+| POST | `/supplier/radeshboard/get_vendor_item_rank_bid_history` | `rfq_id`, … | jqGrid JSON |
+| POST | `/supplier/radeshboard/get_vendor_item_rank_bid_history_subgrid` | parent bid id | jqGrid JSON |
+| POST | `/supplier/radeshboard/rfq_category_items` | `rfq_id` | item list JSON |
+| POST | `/supplier/radeshboard/bidding_pattern_vendor_graph` | `rfq_id` | chart series |
+| POST | `/supplier/radeshboard/bids_graph_by_vendor` | `rfq_id` | chart series |
+| POST | `/supplier/radeshboard/bidding_pattern_item_graph` | `rfq_id`, item | chart series |
+
+jqGrid list response always:
+```json
+{ "page": 1, "total": N, "records": M, "rows": [ { "id": "...", "cell": [ ... ] } ] }
+```
+
+---
+
+### 5.7 Terms & conditions
+
+**UI flow:** load `tc_status` → if `10`, show T&C → accept → then open bid form.
+
+#### `POST /supplier/radeshboard/get_account_terms_and_condition` → JSON
+
+**Params:** `rfq_id`, optional `vendor_email_login`
+
+```json
+{
+  "tc_text": "<HTML terms>",
+  "specification_file_details": [1, "spec.pdf", 2, "drawing.pdf"]
+}
+```
+
+(`specification_file_details` is paired: `file_id`, `file_name`, …)
+
+#### `POST /supplier/radeshboard/get_vendor_terms_and_condition_status` → JSON
+
+**Params:** `rfq_id`, `vendor_id`
+
+```json
+{ "tc_status": 10 }
+```
+
+#### `POST /supplier/radeshboard/update_vendor_tc_status` → JSON
+
+Accept T&C.
+
+**Params:** `rfq_id`, `vendor_id` (or `vendor_details_id`), optional `vendor_email_login`
+
+Sets `auction_rfq_vendor_terms_condition_check` to **20**. Empty success stash (no explicit `error` field).
+
+---
+
+### 5.8 Vendor status / disqualification
+
+#### `POST /supplier/radeshboard/get_vendor_status` → JSON
+
+```json
+{
+  "vendor_status": 20,
+  "message": "Sorry, You have been disqualified for bid submission for this Auction!"
+}
+```
+
+---
+
+### 5.9 Specifications & downloads
+
+| Path | Purpose |
+|------|---------|
+| `/supplier/radeshboard/show_specification` | Spec list / modal |
+| `/supplier/radeshboard/download_specification?file_id=&master_file=` | Download |
+| `/supplier/radeshboard/download?file_id=&tc_attachments_flag=` | Attachment / T&C file |
+| `/supplier/radeshboard/download_auction_template_file` | Template file |
+| `/supplier/radeshboard/upload` | Upload attachment (size limits apply) |
+| `/supplier/radeshboard/get_size` | Upload size check |
+
+---
+
+### 5.10 Chat
+
+| Path | Role |
+|------|------|
+| `/utility/get_login_detail` | Vendor chat login id |
+| `/supplier/radeshboard/updated_user_name_for_chat` | Participant name map JSON |
+| `/supplier/radeshboard/get_user_details` | Buyer creator `{buyer_logid, user_name}` |
+| `/supplier/radeshboard/chat_log` | History for `rfq_id` + `chat_type` |
+| `/user/radashboard/insert_chat_log` | Persist outbound message |
+
+**Params for `chat_log`:** `rfq_id`, `chat_type` (`10`/`20`), optional `vendor_email_login`.
+
+---
+
+### 5.10b Realtime events (Node.js `vnotify` / Hookbox)
+
+After bid/extend/etc., server notifies clients. Mobile should subscribe or poll then refresh dashboard APIs.
+
+| Event | Meaning | Suggested refresh |
+|-------|---------|-------------------|
+| `bid` | New bid | rank, L1/H1, history, graphs |
+| `cancel_bid` | Bid cancelled | same |
+| `disqualify` | Vendor DQ | vendor status + block bid |
+| `extend` / `manual_extend` | Time extended | timers / dates |
+| `edit_auction` / `edit_price` | Rules/price edited | `get_updated_rfq_details` |
+| `terminate` | Auction terminated | stage → 70 |
+| `bid_accepted` | Dutch accepted | end auction |
+| `ko_bid_accepted` | Knockout accept | KO state |
+| `auto_bid_placed` / `auto_bid_end` | Dutch clock tick | dutch details |
+| `dutch_auto_reload` | Dutch UI reload | dutch details |
+| `edit_interval_ko` | KO interval change | KO details |
+| `vendor_visibility` | Visibility change | visibility / rank |
+| `live_vend` | Vendor online | — |
+
+Also re-fetch `/utility/get_server_epoch` when timers jump.
+
+---
+
+### 5.11 Sequential auctions
+
+| Path | Purpose |
+|------|---------|
+| `/supplier/radeshboard/view_pending_sequence` | Pending sequence UI |
+| `/supplier/radeshboard/get_pending_sequence_details` | Sequence details JSON |
+
+---
+
+### 5.11b Dutch / Knock Out live details (shared User endpoints used by supplier UI)
+
+| Path | Purpose |
+|------|---------|
+| `POST /user/radashboard/get_dutch_auction_details` | Current dutch price / interval |
+| `POST /user/radashboard/get_increment_server_epoch` | Dutch increment timer epochs (`rfq_id`, `inc_done`) |
+| `POST /user/radashboard/get_knockout_auction_details` | KO ongoing price / interval |
+| `POST /user/radashboard/get_interval_server_epoch_knockout` | KO interval / valid-to epoch (`rfq_id`) |
+| `POST /user/radashboard/knockout_vendor_bid_details` | KO vendor bid detail |
+| `POST /user/radashboard/insert_chat_log` | Persist chat message (`from`, `to`, `message`, `rfq_details_id`, …) → `{error, msg?}` |
+
+---
+
+### 5.12 Account chrome
+
+| Path | Purpose |
+|------|---------|
+| `/supplier/radeshboard/account_info` | Company / account info |
+| `/supplier/radeshboard/account_images` | Logos |
+| `/supplier/radeshboard/create_pdf` | Export PDF |
+| `/supplier/radeshboard/display_template_details` | Template meta |
+| `/supplier/radeshboard/get_vendor_visibility` | What vendor may see (rank/price) |
+| `/supplier/help` | Help / FAQ |
+| `/supplier/help/download` | FAQ file download |
+
+---
+
+## 6. Recommended clean mobile JSON contract
+
+> Use this section in Google AI Studio as the **target API** for UI wiring.  
+> It mirrors real VendX data; backend can map to existing endpoints above.
+
+### Auth
+
+`POST /api/vendor/login`  
+`POST /api/vendor/login/secure-link` body `{ "invite_key": "..." }`  
+`POST /api/vendor/otp/verify`  
+`POST /api/vendor/logout`
+
+### Lists
+
+`GET /api/vendor/auctions/ongoing?page=1&page_size=20&stage=&type=&category=&q=`  
+`GET /api/vendor/auctions/completed?...`
+
+**Auction card object:**
+```json
+{
+  "rfq_id": 1001,
+  "inquiry_number": "AUC-2025-001",
+  "auction_name": "Steel coil auction",
+  "stage": 50,
+  "stage_label": "Auction Started",
+  "product_name": "HR Coil",
+  "quantity_display": "100 MT",
+  "category": 20,
+  "category_label": "English",
+  "auction_type": 20,
+  "auction_type_label": "Reverse",
+  "product_type": 30,
+  "product_type_label": "Itemize",
+  "practice": 20,
+  "practice_label": "Live",
+  "qb_start": "2025-11-30T10:00:00+05:30",
+  "qb_end": "2025-11-30T12:00:00+05:30",
+  "auction_start": "2025-11-30T14:00:00+05:30",
+  "auction_end": "2025-11-30T18:00:00+05:30",
+  "time_remaining_seconds": 3600,
+  "has_qualifying_bid": true,
+  "r2a_inquiry_number": "RFQ-99",
+  "mute_notifications": false
+}
+```
+
+### Dashboard
+
+`GET /api/vendor/auctions/{rfq_id}`  
+`GET /api/vendor/auctions/{rfq_id}/timers`  
+`GET /api/vendor/auctions/{rfq_id}/my-bid`  
+`GET /api/vendor/auctions/{rfq_id}/rank`  
+`GET /api/vendor/auctions/{rfq_id}/l1-h1`  
+`POST /api/vendor/auctions/{rfq_id}/mute` body `{ "mute": true }`
+
+### Bidding
+
+`GET /api/vendor/auctions/{rfq_id}/bid-form?stage=50`  
+`GET /api/vendor/auctions/{rfq_id}/next-valid-bid`  
+`POST /api/vendor/auctions/{rfq_id}/bids`  
+`POST /api/vendor/auctions/{rfq_id}/bids/dutch`  
+`POST /api/vendor/auctions/{rfq_id}/bids/knockout/accept`
+
+**Submit bid body (lot):**
+```json
+{
+  "stage": 50,
+  "fields": {
+    "rate": 1250.5,
+    "currency": "INR"
+  }
+}
+```
+
+**Submit bid body (itemize):**
+```json
+{
+  "stage": 50,
+  "items": [
+    {
+      "item_mapping_id": 501,
+      "fields": { "rate": 12.5, "quantity": 10 }
+    }
+  ]
+}
+```
+
+**Bid response:**
+```json
+{
+  "ok": true,
+  "message": "Bid placed",
+  "rank": 2,
+  "landed_cost": 125000,
+  "currency": "INR"
+}
+```
+
+### T&C
+
+`GET /api/vendor/auctions/{rfq_id}/terms`  
+`POST /api/vendor/auctions/{rfq_id}/terms/accept`
+
+### History / chat / files
+
+`GET /api/vendor/auctions/{rfq_id}/bid-history`  
+`GET /api/vendor/auctions/{rfq_id}/items`  
+`GET /api/vendor/auctions/{rfq_id}/chat`  
+`POST /api/vendor/auctions/{rfq_id}/chat` body `{ "message": "..." }`  
+`GET /api/vendor/auctions/{rfq_id}/specifications`  
+`GET /api/vendor/files/{file_id}`
+
+### Error envelope
+
+```json
+{
+  "ok": false,
+  "error_code": "BID_TOO_HIGH",
+  "message": "Bid must be lower than current L1",
+  "reload_required": true
+}
+```
+
+---
+
+## 7. UX rules for mobile UI (important)
+
+1. **One primary CTA** on dashboard: Bid / Accept Dutch / Accept Knock Out — based on `auction_category` + `stage`.  
+2. Always show **server-synced countdown** (use `/utility/get_server_epoch`).  
+3. Block bid UI until **T&C accepted** (`tc_status == 20`).  
+4. If disqualified, show blocking message from `get_vendor_status`.  
+5. **Reverse** auctions emphasize L1 / lower-is-better; **Forward** emphasize H1 / higher-is-better.  
+6. **Itemize** → list of line items with per-line inputs; **Product/Category** → single lot form.  
+7. Poll timers + rank every few seconds while stage is 30 or 50 (or use websocket if available).  
+8. After successful bid, refresh rank, last bid, history.  
+9. Practice auctions (`practice=10`) should show a clear **Practice** badge.  
+10. Do not design buyer setup/admin screens.
+
+---
+
+## 8. Suggested Google AI Studio prompt
+
+Paste this with the API above:
+
+> Build a modern Android/iOS-style mobile UI for VendX Auction **Vendor** app only.  
+> Screens: Ongoing list, Completed list, Auction Dashboard, Bid Form (lot + itemize), T&C modal, Bid History, Chat, Specs, Dutch accept, Knock Out accept.  
+> Use the enums and JSON contracts in this document.  
+> Visual style: clean B2B procurement app — clear timers, rank badge, currency amounts, strong primary Bid CTA. Avoid generic purple gradients. Support light mode.  
+> Wire screens to the Recommended clean mobile JSON contract; map labels using stage/type/category enums.
+
+---
+
+## 9. Endpoint checklist (vendor only)
+
+```
+/utility/get_server_epoch
+/utility/get_login_detail
+/supplier/ongoingra
+/supplier/ongoingra/ongoing_rfq_list
+/supplier/ongoingra/update_rfq_stage
+/supplier/ongoingra/update_session_details
+/supplier/completedra
+/supplier/completedra/completed_rfq_list
+/supplier/radeshboard
+/supplier/radeshboard/get_vendor_bid_details
+/supplier/radeshboard/get_supplier_rank
+/supplier/radeshboard/get_rfq_auction_dates
+/supplier/radeshboard/get_updated_rfq_details
+/supplier/radeshboard/get_auction_lowest_bid_details
+/supplier/radeshboard/mute_unmute_save_details
+/supplier/radeshboard/vendor_bid_action
+/supplier/radeshboard/save_bid_details
+/supplier/radeshboard/save_bid_details_dutch
+/supplier/radeshboard/accept_knock_out_bid
+/supplier/radeshboard/get_latest_valid_bid_amount_detail
+/supplier/radeshboard/check_vendor_bid_alert
+/supplier/radeshboard/rfq_bidding_history
+/supplier/radeshboard/rfq_category_items
+/supplier/radeshboard/get_vendor_item_rank_bid
+/supplier/radeshboard/get_vendor_item_rank_bid_history
+/supplier/radeshboard/get_vendor_item_rank_bid_history_subgrid
+/supplier/radeshboard/bidding_pattern_vendor_graph
+/supplier/radeshboard/bids_graph_by_vendor
+/supplier/radeshboard/bidding_pattern_item_graph
+/supplier/radeshboard/get_account_terms_and_condition
+/supplier/radeshboard/update_vendor_tc_status
+/supplier/radeshboard/get_vendor_terms_and_condition_status
+/supplier/radeshboard/get_vendor_status
+/supplier/radeshboard/chat_log
+/supplier/radeshboard/updated_user_name_for_chat
+/supplier/radeshboard/get_user_details
+/supplier/radeshboard/show_specification
+/supplier/radeshboard/download_specification
+/supplier/radeshboard/download
+/supplier/radeshboard/upload
+/supplier/radeshboard/view_pending_sequence
+/supplier/radeshboard/get_pending_sequence_details
+/supplier/radeshboard/get_vendor_visibility
+/supplier/radeshboard/vendor_internet_connection_log
+/supplier/radeshboard/account_info
+/supplier/radeshboard/account_images
+/supplier/help
+/user/radashboard/get_dutch_auction_details
+/user/radashboard/get_knockout_auction_details
+/user/radashboard/get_interval_server_epoch_knockout
+/user/radashboard/get_increment_server_epoch
+/user/radashboard/insert_chat_log
+```
+
+---
+
+*Merged from VendX Catalyst Supplier controllers + full vendor API catalog exploration.*

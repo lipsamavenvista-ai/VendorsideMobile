@@ -1,0 +1,6 @@
+{
+  "name": "Vend-X Mobile Redesign Studio",
+  "description": "Complete web-to-native mobile UX analysis, design system, interactive iOS & Android prototype, and React Native TypeScript blueprint for MavenVista Vend-X.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
