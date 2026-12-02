@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   CAPTURED_OTG_METRICS,
   MOBILE_SCREEN_INVENTORY,
@@ -11,7 +11,10 @@ import {
   PREVIEW_PURCHASE_ORDERS,
   PREVIEW_TRANSACTIONS,
 } from './data/vendxData';
+import { Layers } from 'lucide-react';
 import {
+  AccountDashboardMetrics,
+  AppExperienceVersion,
   AsnRecord,
   AuctionRecord,
   DatasetMode,
@@ -31,12 +34,17 @@ import {
   PrimaryModule,
   PurchaseOrderRecord,
   TransactionRecord,
+  VendorAccount,
   VendorMessage,
+  VendorUserProfile,
 } from './types/vendx';
 import { MobileShell } from './components/mobile/MobileShell';
 import { TransactionRegisterMobile } from './components/mobile/TransactionRegisterMobile';
 import { OrderToGrnMobile } from './components/mobile/OrderToGrnMobile';
 import { AuctionMobile } from './components/mobile/AuctionMobile';
+import { VendorWorkspaceScreen } from './components/mobile/VendorWorkspaceScreen';
+import { UnifiedHomeScreen } from './components/mobile/UnifiedHomeScreen';
+import { AccountDashboard } from './components/mobile/AccountDashboard';
 import {
   getDefaultVendxApiHost,
   getStoredVendorSessionId,
@@ -72,17 +80,63 @@ import {
   saveDutchBidAccept,
   toggleMuteNotifications,
 } from './api/auctionApi';
+import {
+  deriveAccountDashboardMetrics,
+  fetchVendorWorkspaces,
+  loadWorkspaceAccountBundle,
+} from './api/workspaceApi';
+
+const INITIAL_USER_PROFILE: VendorUserProfile = {
+  userId: 'RP00002-USR',
+  fullName: 'Rakesh Patel',
+  initials: 'RP',
+  email: 'rakesh.mavenvista@yahoo.com',
+  phone: '+91 98250 11204',
+  designation: 'Vendor Representative · Key Accounts',
+  loginCredentialLabel: 'rakesh.mavenvista@yahoo.com',
+  sessionSource: 'preview',
+};
+
+function getInitialAuthorizedScreen(account: VendorAccount): {
+  screen: MobileScreenId;
+  module: PrimaryModule;
+} {
+  if (account.permissions.eSourcing) {
+    return { screen: 'transaction-register', module: 'esourcing' };
+  }
+  if (account.permissions.orderToGrn) {
+    return { screen: 'otg-dashboard', module: 'otg' };
+  }
+  if (account.permissions.auctions) {
+    return { screen: 'auction-list', module: 'auction' };
+  }
+  return { screen: 'notifications', module: 'esourcing' };
+}
 
 export default function App() {
   const [mobileDark, setMobileDark] = useState(false);
   const platform: MobilePlatform = 'ios';
   const [datasetMode, setDatasetMode] = useState<DatasetMode>('preview');
 
-  const [activeScreen, setActiveScreen] = useState<MobileScreenId>('transaction-register');
-  const [previousScreen, setPreviousScreen] = useState<MobileScreenId>('transaction-register');
+  const [accounts, setAccounts] = useState<VendorAccount[]>([]);
+  const [userProfile, setUserProfile] = useState<VendorUserProfile>(INITIAL_USER_PROFILE);
+  const [isLoadingWorkspaces, setIsLoadingWorkspaces] = useState<boolean>(true);
+  const [workspaceError, setWorkspaceError] = useState<string | null>(null);
+  const [activeAccount, setActiveAccount] = useState<VendorAccount | null>(null);
+  const [switchingAccountId, setSwitchingAccountId] = useState<string | null>(null);
+  const [accountSwitcherOpen, setAccountSwitcherOpen] = useState(false);
+
+  const [experienceVersion, setExperienceVersion] = useState<AppExperienceVersion>('v1');
+  const [isRefreshingAccountDashboard, setIsRefreshingAccountDashboard] = useState(false);
+
+  const [activeScreen, setActiveScreen] = useState<MobileScreenId>('vendor-workspace');
+  const [previousScreen, setPreviousScreen] = useState<MobileScreenId>('vendor-workspace');
   const [fallbackModule, setFallbackModule] = useState<PrimaryModule>('esourcing');
 
   const activeModule = useMemo<PrimaryModule>(() => {
+    if (activeScreen === 'v2-home' || activeScreen === 'v2-account-dashboard') {
+      return 'home';
+    }
     if (activeScreen === 'transaction-register' || activeScreen === 'transaction-detail') {
       return 'esourcing';
     }
@@ -115,21 +169,188 @@ export default function App() {
     invoiceRegister: 'Y',
   });
   const [isSyncingOtg, setIsSyncingOtg] = useState(false);
+  const [unreadNotifications, setUnreadNotifications] = useState<number>(3);
 
   const [auctions, setAuctions] = useState<AuctionRecord[]>(PREVIEW_AUCTIONS);
-  const [auctionHost, setAuctionHost] = useState<AuctionHost>(getDefaultAuctionHost);
+  const [auctionHost] = useState<AuctionHost>(getDefaultAuctionHost);
   const [isSyncingAuctions, setIsSyncingAuctions] = useState(false);
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [apiHost, setApiHost] = useState<VendxApiHost>(getDefaultVendxApiHost);
+  const [apiHost] = useState<VendxApiHost>(getDefaultVendxApiHost);
+  const [accountTransactions, setAccountTransactions] = useState<TransactionRecord[]>(PREVIEW_TRANSACTIONS);
   const [liveTransactions, setLiveTransactions] = useState<TransactionRecord[] | null>(null);
   const [isSyncingTr, setIsSyncingTr] = useState(false);
 
+  const showToast = useCallback((msg: string) => {
+    setToastMessage(msg);
+  }, []);
+
+  useEffect(() => {
+    if (!toastMessage) return;
+    const t = setTimeout(() => setToastMessage(null), 2600);
+    return () => clearTimeout(t);
+  }, [toastMessage]);
+
+  const loadWorkspaces = useCallback(async () => {
+    setIsLoadingWorkspaces(true);
+    setWorkspaceError(null);
+    try {
+      const response = await fetchVendorWorkspaces(apiHost);
+      setAccounts(response.accounts);
+      setUserProfile(response.profile);
+      setActiveAccount((current) => {
+        if (current) {
+          return response.accounts.find((a) => a.id === current.id) ?? response.accounts[0] ?? null;
+        }
+        return experienceVersion === 'v2' ? null : response.accounts[0] ?? null;
+      });
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Unable to fetch associated vendor workspaces.';
+      setWorkspaceError(message);
+    } finally {
+      setIsLoadingWorkspaces(false);
+    }
+  }, [apiHost, experienceVersion]);
+
+  useEffect(() => {
+    void loadWorkspaces();
+  }, [loadWorkspaces]);
+
+  const handleSelectAccount = async (
+    acc: VendorAccount,
+    source: 'workspace' | 'home' | 'switcher' = 'workspace'
+  ) => {
+    const hasModules = Object.values(acc.permissions).some(Boolean);
+    if (experienceVersion === 'v1' && (acc.status === 'Suspended' || !hasModules)) {
+      showToast(
+        acc.reasonsNoAccess?.auctions ??
+          `${acc.buyerOrgName} (${acc.accountId}) is ${acc.status.toLowerCase()} with no enabled modules.`
+      );
+      return;
+    }
+
+    setSwitchingAccountId(acc.id);
+    try {
+      const bundle = await loadWorkspaceAccountBundle(acc, apiHost);
+
+      // Clear all account-specific selected items & live overrides so old account data never leaks
+      setSelectedTransaction(null);
+      setSelectedPo(null);
+      setSelectedAuction(null);
+      setLiveTransactions(null);
+
+      setActiveAccount(acc);
+      setAccountTransactions(bundle.transactions);
+      setOtgMetrics(bundle.otgMetrics);
+      setOtgModuleFlags(bundle.otgFlags);
+      setPurchaseOrders(bundle.purchaseOrders);
+      setPendingAsnItems(bundle.pendingAsnItems);
+      setDeliverySchedules(bundle.deliverySchedules);
+      setAsns(bundle.asns);
+      setInspections(bundle.inspections);
+      setMessages(bundle.messages);
+      setAuctions(bundle.auctions);
+      setUnreadNotifications(bundle.unreadNotifications);
+      if (acc.tenantHost) {
+        setOtgTenantHost(acc.tenantHost);
+      }
+
+      if (source === 'switcher') {
+        if (
+          (activeScreen === 'transaction-register' || activeScreen === 'transaction-detail') &&
+          acc.permissions.eSourcing
+        ) {
+          setFallbackModule('esourcing');
+          setActiveScreen('transaction-register');
+        } else if (activeScreen.startsWith('otg-') && acc.permissions.orderToGrn) {
+          setFallbackModule('otg');
+          setActiveScreen(activeScreen === 'otg-po-detail' ? 'otg-purchase-orders' : activeScreen);
+        } else if (
+          (activeScreen === 'auction-list' || activeScreen === 'auction-detail') &&
+          acc.permissions.auctions
+        ) {
+          setFallbackModule('auction');
+          setActiveScreen('auction-list');
+        } else if (activeScreen === 'notifications' && acc.permissions.notifications) {
+          setActiveScreen('notifications');
+        } else {
+          setFallbackModule('home');
+          setPreviousScreen(experienceVersion === 'v2' ? 'v2-home' : 'vendor-workspace');
+          setActiveScreen('v2-account-dashboard');
+        }
+      } else {
+        setFallbackModule('home');
+        setPreviousScreen(experienceVersion === 'v2' ? 'v2-home' : 'vendor-workspace');
+        setActiveScreen('v2-account-dashboard');
+      }
+
+      setAccountSwitcherOpen(false);
+      showToast(`Switched to ${acc.buyerOrgName} · ${acc.accountId}`);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Workspace load failed';
+      showToast(`Failed to switch workspace (${message})`);
+    } finally {
+      setSwitchingAccountId(null);
+    }
+  };
+
+  const handleRefreshActiveAccount = async () => {
+    if (!activeAccount) return;
+    setIsRefreshingAccountDashboard(true);
+    try {
+      const bundle = await loadWorkspaceAccountBundle(activeAccount, apiHost);
+      setAccountTransactions(bundle.transactions);
+      setOtgMetrics(bundle.otgMetrics);
+      setOtgModuleFlags(bundle.otgFlags);
+      setPurchaseOrders(bundle.purchaseOrders);
+      setPendingAsnItems(bundle.pendingAsnItems);
+      setDeliverySchedules(bundle.deliverySchedules);
+      setAsns(bundle.asns);
+      setInspections(bundle.inspections);
+      setMessages(bundle.messages);
+      setAuctions(bundle.auctions);
+      setUnreadNotifications(bundle.unreadNotifications);
+      showToast(`Refreshed ${activeAccount.buyerOrgName} · ${activeAccount.accountId}`);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Refresh failed';
+      showToast(`Unable to refresh account (${message})`);
+    } finally {
+      setIsRefreshingAccountDashboard(false);
+    }
+  };
+
+  const handleToggleExperienceVersion = (nextVersion: AppExperienceVersion) => {
+    setAccountSwitcherOpen(false);
+    setSelectedTransaction(null);
+    setSelectedPo(null);
+    setSelectedAuction(null);
+    setExperienceVersion(nextVersion);
+
+    if (nextVersion === 'v2') {
+      setActiveAccount(null);
+      setFallbackModule('home');
+      setPreviousScreen('v2-home');
+      setActiveScreen('v2-home');
+      showToast('Switched to Version 2 · Unified Multi-Account Dashboard');
+    } else {
+      setActiveAccount((current) => current ?? accounts[0] ?? null);
+      setFallbackModule('esourcing');
+      setPreviousScreen('vendor-workspace');
+      setActiveScreen('vendor-workspace');
+      showToast('Switched to Version 1 · Workspaces');
+    }
+  };
+
   const syncLiveTransactions = async (silent = false) => {
+    if (activeAccount && !activeAccount.permissions.eSourcing) {
+      if (!silent) showToast('E-Sourcing is not enabled for this workspace');
+      return;
+    }
     const session = getStoredVendorSessionId();
     if (!session) {
       if (!silent) {
-        showToast('No vendorListSession in localStorage — showing captured TR rows');
+        showToast('Showing scoped Transaction Register data for active workspace');
       }
       return;
     }
@@ -151,10 +372,14 @@ export default function App() {
   };
 
   const syncLiveOtg = async (silent = false) => {
+    if (activeAccount && !activeAccount.permissions.orderToGrn) {
+      if (!silent) showToast('Order to GRN is not enabled for this workspace');
+      return;
+    }
     const session = getOtgSessionId();
     if (!session) {
       if (!silent) {
-        showToast('No vendx_session_id active — showing captured Godrej OTG data');
+        showToast(`Showing OTG data for ${activeAccount?.buyerOrgName ?? 'active workspace'}`);
       }
       return;
     }
@@ -182,10 +407,14 @@ export default function App() {
   };
 
   const syncLiveAuctions = async (silent = false, dateRange?: string) => {
+    if (activeAccount && !activeAccount.permissions.auctions) {
+      if (!silent) showToast('Auctions are not enabled for this workspace');
+      return;
+    }
     const entry = resolveAuctionEntryParams();
     if (!entry.id && !entry.v) {
       if (!silent) {
-        showToast('No auction session or invite token (?v=) active — showing captured Auctions');
+        showToast(`Showing Auctions for ${activeAccount?.buyerOrgName ?? 'active workspace'}`);
       }
       return;
     }
@@ -222,36 +451,41 @@ export default function App() {
     }
   };
 
-  useEffect(() => {
-    if (getStoredVendorSessionId()) {
-      void syncLiveTransactions(true);
-    }
-  }, [apiHost]);
-
-  useEffect(() => {
-    if (getOtgSessionId()) {
-      void syncLiveOtg(true);
-    }
-  }, [otgTenantHost]);
-
-  useEffect(() => {
-    const entry = resolveAuctionEntryParams();
-    if (entry.id || entry.v) {
-      void syncLiveAuctions(true);
-    }
-  }, [auctionHost]);
-
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-  };
-
-  useEffect(() => {
-    if (!toastMessage) return;
-    const t = setTimeout(() => setToastMessage(null), 2400);
-    return () => clearTimeout(t);
-  }, [toastMessage]);
-
   const handleNavigate = (screen: MobileScreenId, mod?: PrimaryModule) => {
+    const perms = activeAccount?.permissions;
+
+    // Enforce account permissions before navigating into any module route
+    if (perms) {
+      if (
+        (screen === 'transaction-register' || screen === 'transaction-detail') &&
+        !perms.eSourcing
+      ) {
+        showToast(
+          activeAccount.reasonsNoAccess?.eSourcing ??
+            'E-Sourcing is not enabled for this account.'
+        );
+        return;
+      }
+      if (screen.startsWith('otg-') && !perms.orderToGrn) {
+        showToast(
+          activeAccount.reasonsNoAccess?.orderToGrn ??
+            'Order to GRN is not enabled for this account.'
+        );
+        return;
+      }
+      if ((screen === 'auction-list' || screen === 'auction-detail') && !perms.auctions) {
+        showToast(
+          activeAccount.reasonsNoAccess?.auctions ??
+            'Auctions are not enabled for this account.'
+        );
+        return;
+      }
+      if (screen === 'notifications' && !perms.notifications) {
+        showToast('Notifications are disabled for this account.');
+        return;
+      }
+    }
+
     setActiveScreen((current) => {
       if (screen !== current) {
         setPreviousScreen(current);
@@ -476,7 +710,7 @@ export default function App() {
       poId: input.poId,
       subject: input.subject,
       referenceNo: input.poNumber,
-      sender: 'Vendor Representative (R)',
+      sender: userProfile.fullName,
       timestamp: 'Just now',
       unread: false,
       preview: input.body,
@@ -502,7 +736,7 @@ export default function App() {
         lineItemId: li.lineItemId,
         materialName: li.materialName,
         inspectionType: 'External / QA',
-        agency: 'Godrej QA Desk',
+        agency: `${activeAccount?.buyerOrgName ?? 'Buyer'} QA Desk`,
         status: li.inspectionStatus ?? 'Scheduled',
         scheduledDate: po.deliveryDueDate,
         remarks: `${li.materialCode} · ${li.qty} ${li.uom}`,
@@ -725,10 +959,26 @@ export default function App() {
     showToast('Message sent to buyer');
   };
 
-  const rootScreens: MobileScreenId[] = ['transaction-register', 'otg-dashboard', 'auction-list'];
+  const rootScreens: MobileScreenId[] = [
+    'vendor-workspace',
+    'v2-home',
+    'transaction-register',
+    'otg-dashboard',
+    'auction-list',
+  ];
   const canGoBack = !rootScreens.includes(activeScreen);
 
   const handleBack = () => {
+    if (activeScreen === 'v2-account-dashboard') {
+      if (experienceVersion === 'v2') {
+        setFallbackModule('home');
+        setActiveScreen('v2-home');
+      } else {
+        setFallbackModule('esourcing');
+        setActiveScreen('vendor-workspace');
+      }
+      return;
+    }
     if (activeScreen === 'transaction-detail') {
       setSelectedTransaction(null);
       setActiveScreen('transaction-register');
@@ -747,11 +997,50 @@ export default function App() {
     setActiveScreen(previousScreen);
   };
 
-  const currentScreenMeta =
-    MOBILE_SCREEN_INVENTORY.find((s) => s.id === activeScreen) ?? MOBILE_SCREEN_INVENTORY[0];
+  const _inventoryLookup = MOBILE_SCREEN_INVENTORY.find((s) => s.id === activeScreen);
+  void _inventoryLookup;
+
+  const accountDashboardMetrics = useMemo<AccountDashboardMetrics>(() => {
+    if (!activeAccount) {
+      return {
+        eSourcing: { totalRfqs: 0, ongoingRfqs: 0, closedRfqs: 0, pendingQuotations: 0 },
+        auctions: { ongoingAuctions: 0, upcomingAuctions: 0, completedAuctions: 0, liveBiddingAccess: false },
+        orderToGrn: {
+          pendingPos: 0,
+          acceptedPos: 0,
+          rejectedPos: 0,
+          deliverySchedules: 0,
+          pendingAsn: 0,
+          grnCreated: 0,
+          grnPending: 0,
+        },
+        quality: { externalInspections: 0, pendingInternalQa: 0, jointQa: 0, enabled: false },
+      };
+    }
+    return deriveAccountDashboardMetrics(
+      activeAccount,
+      liveTransactions ?? accountTransactions,
+      otgMetrics,
+      otgModuleFlags,
+      inspections,
+      auctions
+    );
+  }, [
+    activeAccount,
+    liveTransactions,
+    accountTransactions,
+    otgMetrics,
+    otgModuleFlags,
+    inspections,
+    auctions,
+  ]);
 
   const getScreenTitle = () => {
     switch (activeScreen) {
+      case 'v2-home':
+        return 'Unified Home';
+      case 'v2-account-dashboard':
+        return activeAccount ? activeAccount.buyerOrgName : 'Account Dashboard';
       case 'transaction-register':
         return 'Transaction Register';
       case 'transaction-detail':
@@ -789,17 +1078,73 @@ export default function App() {
       case 'notifications':
         return 'Notifications';
       case 'account-profile':
-        return 'Godrej · Account';
+        return activeAccount ? `${activeAccount.buyerOrgName} · Account` : 'Account';
+      case 'vendor-workspace':
+        return 'Your Workspaces';
     }
   };
 
+  const accountKey = activeAccount?.id ?? 'unselected';
+
   const renderMobileBody = () => {
+    if (activeScreen === 'v2-home') {
+      return (
+        <UnifiedHomeScreen
+          accounts={accounts}
+          activeAccount={activeAccount}
+          userProfile={userProfile}
+          unreadNotifications={unreadNotifications}
+          isLoading={isLoadingWorkspaces}
+          error={workspaceError}
+          mobileDark={mobileDark}
+          onToggleMobileDark={() => setMobileDark((d) => !d)}
+          onRetry={() => void loadWorkspaces()}
+          onSelectAccount={(acc) => void handleSelectAccount(acc, 'home')}
+          onOpenNotifications={() => handleNavigate('notifications', 'home')}
+          onOpenProfile={() => handleNavigate('account-profile', 'home')}
+          onOpenAccountSwitcher={() => setAccountSwitcherOpen(true)}
+        />
+      );
+    }
+
+    if (activeScreen === 'v2-account-dashboard' && activeAccount) {
+      return (
+        <AccountDashboard
+          key={`dash-${accountKey}`}
+          account={activeAccount}
+          metrics={accountDashboardMetrics}
+          isLoading={isRefreshingAccountDashboard || switchingAccountId === activeAccount.id}
+          onRefresh={handleRefreshActiveAccount}
+          onNavigateModule={(scr, mod) => handleNavigate(scr, mod)}
+          onOpenAccountSwitcher={() => setAccountSwitcherOpen(true)}
+        />
+      );
+    }
+
+    if (activeScreen === 'vendor-workspace') {
+      return (
+        <VendorWorkspaceScreen
+          accounts={accounts}
+          activeAccountId={activeAccount?.id ?? null}
+          userProfile={userProfile}
+          isLoading={isLoadingWorkspaces}
+          error={workspaceError}
+          switchingAccountId={switchingAccountId}
+          mobileDark={mobileDark}
+          onToggleMobileDark={() => setMobileDark((d) => !d)}
+          onRetry={() => void loadWorkspaces()}
+          onSelectAccount={(acc) => void handleSelectAccount(acc, 'workspace')}
+        />
+      );
+    }
+
     if (activeScreen === 'transaction-register' || activeScreen === 'transaction-detail') {
       return (
         <TransactionRegisterMobile
+          key={`tr-${accountKey}`}
           platform={platform}
           datasetMode={datasetMode}
-          records={liveTransactions ?? PREVIEW_TRANSACTIONS}
+          records={liveTransactions ?? accountTransactions}
           selectedRecord={selectedTransaction}
           onSelectRecord={(rec) => {
             setSelectedTransaction(rec);
@@ -816,6 +1161,7 @@ export default function App() {
     if (activeScreen === 'auction-list' || activeScreen === 'auction-detail') {
       return (
         <AuctionMobile
+          key={`auc-${accountKey}`}
           platform={platform}
           datasetMode={datasetMode}
           auctions={auctions}
@@ -838,6 +1184,7 @@ export default function App() {
 
     return (
       <OrderToGrnMobile
+        key={`otg-${accountKey}`}
         activeScreen={activeScreen}
         datasetMode={datasetMode}
         moduleFlags={otgModuleFlags}
@@ -866,7 +1213,9 @@ export default function App() {
 
   return (
     <div
+      className={mobileDark ? 'dark' : undefined}
       style={{
+        position: 'relative',
         height: '100dvh',
         width: '100%',
         overflow: 'hidden',
@@ -874,7 +1223,36 @@ export default function App() {
         color: mobileDark ? '#f1f5f9' : '#0f172a',
       }}
     >
+      {/* Outer Background Version Toggle Button */}
+      <div className="hidden min-[500px]:flex fixed top-4 right-4 z-50 items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-1 shadow-sm">
+        <button
+          type="button"
+          onClick={() => handleToggleExperienceVersion('v1')}
+          className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold transition-colors ${
+            experienceVersion === 'v1'
+              ? 'bg-[#1F3965] text-white'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+          }`}
+        >
+          Version 1
+        </button>
+        <button
+          type="button"
+          onClick={() => handleToggleExperienceVersion('v2')}
+          className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+            experienceVersion === 'v2'
+              ? 'bg-[#1F3965] text-white'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+          }`}
+        >
+          <Layers className="w-3.5 h-3.5" />
+          <span>Version 2</span>
+        </button>
+      </div>
+
       <MobileShell
+        experienceVersion={experienceVersion}
+        onToggleExperienceVersion={handleToggleExperienceVersion}
         mobileDark={mobileDark}
         onToggleMobileDark={() => setMobileDark((d) => !d)}
         activeScreen={activeScreen}
@@ -883,11 +1261,20 @@ export default function App() {
         onBack={handleBack}
         canGoBack={canGoBack}
         screenTitle={getScreenTitle()}
-        unreadNotifications={3}
+        unreadNotifications={unreadNotifications}
         messages={messages}
+        otgMetrics={otgMetrics}
         otgModuleFlags={otgModuleFlags}
         onLogoutOtg={handleLogoutOtg}
         toastMessage={toastMessage}
+        activeAccount={activeAccount}
+        accounts={accounts}
+        userProfile={userProfile}
+        switchingAccountId={switchingAccountId}
+        onSelectAccount={(acc) => void handleSelectAccount(acc, 'switcher')}
+        accountSwitcherOpen={accountSwitcherOpen}
+        onOpenSwitcher={() => setAccountSwitcherOpen(true)}
+        onCloseSwitcher={() => setAccountSwitcherOpen(false)}
       >
         {renderMobileBody()}
       </MobileShell>

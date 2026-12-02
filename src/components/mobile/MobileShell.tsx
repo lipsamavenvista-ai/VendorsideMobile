@@ -5,6 +5,7 @@ import {
   Backdrop,
   Box,
   Button,
+  CircularProgress,
   Divider,
   Fab,
   IconButton,
@@ -23,6 +24,7 @@ import {
   LogOut,
   Bell,
   ChevronLeft,
+  ChevronDown,
   FileSpreadsheet,
   Gavel,
   Mail,
@@ -43,13 +45,23 @@ import {
   User,
   LayoutGrid,
   Menu,
+  Building2,
+  ArrowRightLeft,
+  LayoutDashboard,
 } from 'lucide-react';
 import {
+  AppExperienceVersion,
   MobileScreenId,
+  OtgDashboardMetrics,
   OtgModuleFlags,
   PrimaryModule,
+  VendorAccount,
   VendorMessage,
+  VendorUserProfile,
 } from '../../types/vendx';
+import { AccountSwitcherSheet } from './AccountSwitcherSheet';
+import { AccountSwitcherBottomSheet } from './AccountSwitcherBottomSheet';
+import { PermissionAwareNavigation } from './PermissionAwareNavigation';
 import { VendxMuiProvider } from '../../theme/VendxMuiProvider';
 import { MobileChromeProvider, useOverlayChromeController } from './MobileChromeContext';
 import {
@@ -61,6 +73,8 @@ import {
 } from './mobileChromeSx';
 
 interface MobileShellProps {
+  experienceVersion: AppExperienceVersion;
+  onToggleExperienceVersion: (version: AppExperienceVersion) => void;
   mobileDark: boolean;
   onToggleMobileDark: () => void;
   activeScreen: MobileScreenId;
@@ -71,9 +85,18 @@ interface MobileShellProps {
   screenTitle: string;
   unreadNotifications: number;
   messages: VendorMessage[];
+  otgMetrics: OtgDashboardMetrics;
   otgModuleFlags?: OtgModuleFlags;
   onLogoutOtg?: () => void;
   toastMessage: string | null;
+  activeAccount: VendorAccount | null;
+  accounts: VendorAccount[];
+  userProfile: VendorUserProfile;
+  switchingAccountId: string | null;
+  onSelectAccount: (account: VendorAccount) => void;
+  accountSwitcherOpen: boolean;
+  onOpenSwitcher: () => void;
+  onCloseSwitcher: () => void;
   children: React.ReactNode;
 }
 
@@ -81,6 +104,8 @@ const iconSx = { width: 21, height: 21 } as const;
 const smallIconSx = { width: 16, height: 16 } as const;
 
 export const MobileShell: React.FC<MobileShellProps> = ({
+  experienceVersion,
+  onToggleExperienceVersion,
   mobileDark,
   onToggleMobileDark,
   activeScreen,
@@ -90,9 +115,19 @@ export const MobileShell: React.FC<MobileShellProps> = ({
   canGoBack,
   screenTitle,
   unreadNotifications,
+  messages,
+  otgMetrics,
   otgModuleFlags,
   onLogoutOtg,
   toastMessage,
+  activeAccount,
+  accounts,
+  userProfile,
+  switchingAccountId,
+  onSelectAccount,
+  accountSwitcherOpen,
+  onOpenSwitcher,
+  onCloseSwitcher,
   children,
 }) => {
   const [launcherOpen, setLauncherOpen] = React.useState(false);
@@ -102,12 +137,142 @@ export const MobileShell: React.FC<MobileShellProps> = ({
   const { reportOverlay, resetOverlays } = useOverlayChromeController(setOverlayOpen);
   const chromeApi = React.useMemo(() => ({ reportOverlay }), [reportOverlay]);
 
+  const prevNavRef = React.useRef<{ screen: MobileScreenId; accountId: string | null }>({
+    screen: activeScreen,
+    accountId: activeAccount?.id ?? null,
+  });
+
+  const screenTransitionClass = React.useMemo(() => {
+    const prev = prevNavRef.current;
+    if (prev.accountId !== (activeAccount?.id ?? null)) {
+      return 'vendx-screen-tab';
+    }
+    const prevScreen = prev.screen;
+    if (prevScreen === activeScreen) return 'vendx-screen-tab';
+
+    const detailPushPairs: Array<[MobileScreenId, MobileScreenId]> = [
+      ['transaction-register', 'transaction-detail'],
+      ['otg-purchase-orders', 'otg-po-detail'],
+      ['auction-list', 'auction-detail'],
+      ['v2-home', 'v2-account-dashboard'],
+      ['vendor-workspace', 'v2-account-dashboard'],
+    ];
+
+    if (
+      detailPushPairs.some(([from, to]) => from === prevScreen && to === activeScreen) ||
+      (prevScreen === 'otg-dashboard' &&
+        activeScreen.startsWith('otg-') &&
+        activeScreen !== 'otg-dashboard') ||
+      activeScreen === 'account-profile' ||
+      activeScreen === 'more-drawer'
+    ) {
+      return 'vendx-screen-forward';
+    }
+
+    if (
+      detailPushPairs.some(([from, to]) => to === prevScreen && from === activeScreen) ||
+      activeScreen === 'vendor-workspace' ||
+      activeScreen === 'v2-home' ||
+      (activeScreen === 'otg-dashboard' && prevScreen.startsWith('otg-')) ||
+      prevScreen === 'account-profile' ||
+      prevScreen === 'more-drawer'
+    ) {
+      return 'vendx-screen-back';
+    }
+
+    return 'vendx-screen-tab';
+  }, [activeScreen, activeAccount?.id]);
+
+  React.useEffect(() => {
+    prevNavRef.current = { screen: activeScreen, accountId: activeAccount?.id ?? null };
+  }, [activeScreen, activeAccount?.id]);
+
   React.useEffect(() => {
     setLauncherOpen(false);
     resetOverlays();
-  }, [activeScreen, resetOverlays]);
+  }, [activeScreen, activeAccount?.id, resetOverlays]);
 
-  const activeDockTab = React.useMemo<'register' | 'otg' | 'alerts' | 'auctions'>(() => {
+  const permissions = activeAccount?.permissions ?? {
+    eSourcing: true,
+    orderToGrn: true,
+    auctions: true,
+    notifications: true,
+  };
+
+  const dockTabs = React.useMemo(() => {
+    const tabs: Array<{
+      key: 'overview' | 'register' | 'otg' | 'alerts' | 'auctions';
+      label: string;
+      icon: React.ComponentType<{
+        style?: React.CSSProperties;
+        strokeWidth?: number;
+      }>;
+      target: MobileScreenId;
+      module: PrimaryModule;
+      badge: boolean;
+    }> = [
+      {
+        key: 'overview',
+        label: 'Workspaces',
+        icon: LayoutDashboard,
+        target: 'vendor-workspace',
+        module: activeModule,
+        badge: false,
+      },
+    ];
+
+    if (permissions.eSourcing) {
+      tabs.push({
+        key: 'register',
+        label: 'Register',
+        icon: FileSpreadsheet,
+        target: 'transaction-register',
+        module: 'esourcing',
+        badge: false,
+      });
+    }
+    if (permissions.orderToGrn) {
+      tabs.push({
+        key: 'otg',
+        label: 'Order to GRN',
+        icon: PackageCheck,
+        target: 'otg-dashboard',
+        module: 'otg',
+        badge: false,
+      });
+    }
+    if (permissions.notifications) {
+      tabs.push({
+        key: 'alerts',
+        label: 'Notifications',
+        icon: Bell,
+        target: 'notifications',
+        module: activeModule,
+        badge: unreadNotifications > 0,
+      });
+    }
+    if (permissions.auctions) {
+      tabs.push({
+        key: 'auctions',
+        label: 'Auctions',
+        icon: Gavel,
+        target: 'auction-list',
+        module: 'auction',
+        badge: false,
+      });
+    }
+    return tabs;
+  }, [
+    permissions.eSourcing,
+    permissions.orderToGrn,
+    permissions.notifications,
+    permissions.auctions,
+    activeModule,
+    unreadNotifications,
+  ]);
+
+  const activeDockTab = React.useMemo<'overview' | 'register' | 'otg' | 'alerts' | 'auctions'>(() => {
+    if (activeScreen === 'v2-account-dashboard') return 'overview';
     if (activeScreen === 'notifications') return 'alerts';
     if (activeModule === 'otg') return 'otg';
     if (activeModule === 'auction') return 'auctions';
@@ -115,30 +280,32 @@ export const MobileShell: React.FC<MobileShellProps> = ({
   }, [activeScreen, activeModule]);
 
   const activeTabIndex = React.useMemo<number>(() => {
-    switch (activeDockTab) {
-      case 'register':
-        return 0;
-      case 'otg':
-        return 1;
-      case 'alerts':
-        return 2;
-      case 'auctions':
-        return 3;
-      default:
-        return 0;
-    }
-  }, [activeDockTab]);
+    const idx = dockTabs.findIndex((t) => t.key === activeDockTab);
+    return idx >= 0 ? idx : 0;
+  }, [dockTabs, activeDockTab]);
 
-  const isDockTabActive = (tab: 'register' | 'otg' | 'alerts' | 'auctions') => activeDockTab === tab;
+  const isDockTabActive = (tab: 'overview' | 'register' | 'otg' | 'alerts' | 'auctions') =>
+    activeDockTab === tab;
 
-  const hideBottomNavbar =
-    overlayOpen ||
+  const isWorkspaceScreen = activeScreen === 'vendor-workspace';
+  const isV2HomeScreen = activeScreen === 'v2-home';
+  const hideAppBar = isWorkspaceScreen || isV2HomeScreen;
+
+  const isDetailScreen =
     activeScreen === 'transaction-detail' ||
     activeScreen === 'otg-po-detail' ||
     activeScreen === 'auction-detail';
 
+  const hideBottomNavbar =
+    overlayOpen ||
+    isWorkspaceScreen ||
+    isV2HomeScreen ||
+    (experienceVersion === 'v2' && !activeAccount) ||
+    (experienceVersion === 'v1' && dockTabs.length === 0) ||
+    isDetailScreen;
+
   const quickGridItems = React.useMemo(() => {
-    if (activeModule === 'otg' || activeScreen.startsWith('otg-')) {
+    if (permissions.orderToGrn && (activeModule === 'otg' || activeScreen.startsWith('otg-'))) {
       return [
         {
           label: 'Overview',
@@ -204,12 +371,16 @@ export const MobileShell: React.FC<MobileShellProps> = ({
           module: 'otg' as PrimaryModule,
           icon: <Upload style={iconSx} strokeWidth={1.85} />,
         },
-        {
-          label: 'Register',
-          screen: 'transaction-register' as MobileScreenId,
-          module: 'esourcing' as PrimaryModule,
-          icon: <FileSpreadsheet style={iconSx} strokeWidth={1.85} />,
-        },
+        ...(permissions.eSourcing
+          ? [
+              {
+                label: 'Register',
+                screen: 'transaction-register' as MobileScreenId,
+                module: 'esourcing' as PrimaryModule,
+                icon: <FileSpreadsheet style={iconSx} strokeWidth={1.85} />,
+              },
+            ]
+          : []),
         {
           label: 'Directory',
           screen: 'more-drawer' as MobileScreenId,
@@ -220,47 +391,79 @@ export const MobileShell: React.FC<MobileShellProps> = ({
     }
 
     return [
-      {
-        label: 'Register',
-        screen: 'transaction-register' as MobileScreenId,
-        module: 'esourcing' as PrimaryModule,
-        icon: <FileSpreadsheet style={iconSx} strokeWidth={1.85} />,
-      },
-      {
-        label: 'Order to GRN',
-        screen: 'otg-dashboard' as MobileScreenId,
-        module: 'otg' as PrimaryModule,
-        icon: <PackageCheck style={iconSx} strokeWidth={1.85} />,
-      },
-      {
-        label: 'Auctions',
-        screen: 'auction-list' as MobileScreenId,
-        module: 'auction' as PrimaryModule,
-        icon: <Gavel style={iconSx} strokeWidth={1.85} />,
-      },
-      {
-        label: 'Alerts',
-        screen: 'notifications' as MobileScreenId,
-        module: activeModule,
-        icon: <Bell style={iconSx} strokeWidth={1.85} />,
-      },
+      ...(permissions.eSourcing
+        ? [
+            {
+              label: 'Register',
+              screen: 'transaction-register' as MobileScreenId,
+              module: 'esourcing' as PrimaryModule,
+              icon: <FileSpreadsheet style={iconSx} strokeWidth={1.85} />,
+            },
+          ]
+        : []),
+      ...(permissions.orderToGrn
+        ? [
+            {
+              label: 'Order to GRN',
+              screen: 'otg-dashboard' as MobileScreenId,
+              module: 'otg' as PrimaryModule,
+              icon: <PackageCheck style={iconSx} strokeWidth={1.85} />,
+            },
+          ]
+        : []),
+      ...(permissions.auctions
+        ? [
+            {
+              label: 'Auctions',
+              screen: 'auction-list' as MobileScreenId,
+              module: 'auction' as PrimaryModule,
+              icon: <Gavel style={iconSx} strokeWidth={1.85} />,
+            },
+          ]
+        : []),
+      ...(permissions.notifications
+        ? [
+            {
+              label: 'Alerts',
+              screen: 'notifications' as MobileScreenId,
+              module: activeModule,
+              icon: <Bell style={iconSx} strokeWidth={1.85} />,
+            },
+          ]
+        : []),
       {
         label: 'All Modules',
         screen: 'more-drawer' as MobileScreenId,
         module: activeModule,
         icon: <LayoutGrid style={iconSx} strokeWidth={1.85} />,
       },
+      ...(permissions.orderToGrn
+        ? [
+            {
+              label: 'Messages',
+              screen: 'otg-messages' as MobileScreenId,
+              module: 'otg' as PrimaryModule,
+              icon: <MessageSquare style={iconSx} strokeWidth={1.85} />,
+            },
+            {
+              label: 'Upload',
+              screen: 'otg-upload' as MobileScreenId,
+              module: 'otg' as PrimaryModule,
+              icon: <Upload style={iconSx} strokeWidth={1.85} />,
+            },
+          ]
+        : []),
       {
-        label: 'Messages',
-        screen: 'otg-messages' as MobileScreenId,
-        module: 'otg' as PrimaryModule,
-        icon: <MessageSquare style={iconSx} strokeWidth={1.85} />,
+        label: 'Dashboard',
+        screen: 'v2-account-dashboard' as MobileScreenId,
+        module: 'home' as PrimaryModule,
+        icon: <LayoutDashboard style={iconSx} strokeWidth={1.85} />,
       },
       {
-        label: 'Upload',
-        screen: 'otg-upload' as MobileScreenId,
-        module: 'otg' as PrimaryModule,
-        icon: <Upload style={iconSx} strokeWidth={1.85} />,
+        label: experienceVersion === 'v2' ? 'Unified Home' : 'Workspaces',
+        screen: (experienceVersion === 'v2' ? 'v2-home' : 'vendor-workspace') as MobileScreenId,
+        module: (experienceVersion === 'v2' ? 'home' : activeModule) as PrimaryModule,
+        icon: <Building2 style={iconSx} strokeWidth={1.85} />,
       },
       {
         label: 'Account',
@@ -269,7 +472,7 @@ export const MobileShell: React.FC<MobileShellProps> = ({
         icon: <User style={iconSx} strokeWidth={1.85} />,
       },
     ];
-  }, [activeModule, activeScreen, otgModuleFlags]);
+  }, [activeModule, activeScreen, experienceVersion, otgModuleFlags, permissions]);
 
   const drawerItems: Array<{
     section: string;
@@ -279,110 +482,148 @@ export const MobileShell: React.FC<MobileShellProps> = ({
     icon: React.ReactNode;
     meta?: string;
   }> = [
-    {
-      section: 'E-Sourcing',
-      label: 'Transaction Register',
-      screen: 'transaction-register',
-      module: 'esourcing',
-      icon: <FileSpreadsheet style={smallIconSx} />,
-      meta: 'RFQs & Quotations',
-    },
-    {
-      section: 'E-Sourcing',
-      label: 'Auctions (Ongoing & Completed)',
-      screen: 'auction-list',
-      module: 'auction',
-      icon: <Gavel style={smallIconSx} />,
-      meta: 'Reverse & R2A',
-    },
-    {
-      section: 'Order to GRN',
-      label: 'OTG Dashboard',
-      screen: 'otg-dashboard',
-      module: 'otg',
-      icon: <PackageCheck style={smallIconSx} />,
-      meta: 'PO, DS, ASN KPIs',
-    },
-    {
-      section: 'Order to GRN',
-      label: 'Purchase Order',
-      screen: 'otg-purchase-orders',
-      module: 'otg',
-      icon: <FileText style={smallIconSx} />,
-      meta: '79 total · 65 pending',
-    },
-    {
-      section: 'Order to GRN',
-      label: otgModuleFlags?.invoiceRegister === 'Y' ? 'Pending ASN and Invoices' : 'Pending ASN',
-      screen: 'otg-pending-asn',
-      module: 'otg',
-      icon: <Upload style={smallIconSx} />,
-      meta: '73 pending lines',
-    },
-    {
-      section: 'Order to GRN',
-      label: 'Delivery Schedules',
-      screen: 'otg-delivery-schedules',
-      module: 'otg',
-      icon: <CalendarClock style={smallIconSx} />,
-      meta: '25 overdue',
-    },
-    ...(otgModuleFlags?.otgInspection !== 'N'
+    ...(activeAccount
       ? [
           {
-            section: 'Order to GRN',
-            label: 'External Inspection Register',
-            screen: 'otg-external-inspection' as MobileScreenId,
-            module: 'otg' as PrimaryModule,
-            icon: <ClipboardCheck style={smallIconSx} />,
-            meta: '0 pending',
+            section: 'Workspaces & Accounts',
+            label: 'Account Dashboard',
+            screen: 'v2-account-dashboard' as MobileScreenId,
+            module: 'home' as PrimaryModule,
+            icon: <LayoutDashboard style={smallIconSx} />,
+            meta: `${activeAccount.buyerOrgName} · ${activeAccount.accountId}`,
           },
         ]
       : []),
     {
-      section: 'Order to GRN',
-      label: 'ASN Management',
-      screen: 'otg-asn',
-      module: 'otg',
-      icon: <Truck style={smallIconSx} />,
-      meta: '33 active · 73 pending',
+      section: 'Workspaces & Accounts',
+      label:
+        experienceVersion === 'v2'
+          ? 'Unified Multi-Account Home'
+          : 'Your Workspaces (Switch Account)',
+      screen: experienceVersion === 'v2' ? 'v2-home' : 'vendor-workspace',
+      module: experienceVersion === 'v2' ? 'home' : activeModule,
+      icon: <Building2 style={smallIconSx} />,
+      meta: `${accounts.length} linked vendor accounts`,
     },
-    ...(otgModuleFlags?.otgInspection !== 'N'
+    ...(permissions.eSourcing
       ? [
           {
-            section: 'Order to GRN',
-            label: 'Pending Internal Inspection',
-            screen: 'otg-pending-internal-inspection' as MobileScreenId,
-            module: 'otg' as PrimaryModule,
-            icon: <ClipboardCheck style={smallIconSx} />,
-            meta: '0 pending',
-          },
-          {
-            section: 'Order to GRN',
-            label: 'Internal & Joint Inspection',
-            screen: 'otg-internal-joint-inspection' as MobileScreenId,
-            module: 'otg' as PrimaryModule,
-            icon: <ShieldCheck style={smallIconSx} />,
-            meta: 'QA log',
+            section: 'E-Sourcing',
+            label: 'Transaction Register',
+            screen: 'transaction-register' as MobileScreenId,
+            module: 'esourcing' as PrimaryModule,
+            icon: <FileSpreadsheet style={smallIconSx} />,
+            meta: 'RFQs & Quotations',
           },
         ]
       : []),
-    {
-      section: 'Order to GRN',
-      label: 'Messages',
-      screen: 'otg-messages',
-      module: 'otg',
-      icon: <MessageSquare style={smallIconSx} />,
-      meta: 'Buyer desk',
-    },
-    {
-      section: 'Order to GRN',
-      label: 'Upload',
-      screen: 'otg-upload',
-      module: 'otg',
-      icon: <Upload style={smallIconSx} />,
-      meta: 'Invoices & Docs',
-    },
+    ...(permissions.auctions
+      ? [
+          {
+            section: 'E-Sourcing',
+            label: 'Auctions (Ongoing & Completed)',
+            screen: 'auction-list' as MobileScreenId,
+            module: 'auction' as PrimaryModule,
+            icon: <Gavel style={smallIconSx} />,
+            meta: `${activeAccount?.activity.activeAuctions ?? 0} active events`,
+          },
+        ]
+      : []),
+    ...(permissions.orderToGrn
+      ? [
+          {
+            section: 'Order to GRN',
+            label: 'OTG Dashboard',
+            screen: 'otg-dashboard' as MobileScreenId,
+            module: 'otg' as PrimaryModule,
+            icon: <PackageCheck style={smallIconSx} />,
+            meta: 'PO, DS, ASN KPIs',
+          },
+          {
+            section: 'Order to GRN',
+            label: 'Purchase Order',
+            screen: 'otg-purchase-orders' as MobileScreenId,
+            module: 'otg' as PrimaryModule,
+            icon: <FileText style={smallIconSx} />,
+            meta: `${otgMetrics.poStages.total} total · ${otgMetrics.poStages.pending} pending`,
+          },
+          {
+            section: 'Order to GRN',
+            label:
+              otgModuleFlags?.invoiceRegister === 'Y'
+                ? 'Pending ASN and Invoices'
+                : 'Pending ASN',
+            screen: 'otg-pending-asn' as MobileScreenId,
+            module: 'otg' as PrimaryModule,
+            icon: <Upload style={smallIconSx} />,
+            meta: `${otgMetrics.pendingAsn} pending lines`,
+          },
+          {
+            section: 'Order to GRN',
+            label: 'Delivery Schedules',
+            screen: 'otg-delivery-schedules' as MobileScreenId,
+            module: 'otg' as PrimaryModule,
+            icon: <CalendarClock style={smallIconSx} />,
+            meta: `${otgMetrics.dsStages.overdue} overdue`,
+          },
+          ...(otgModuleFlags?.otgInspection !== 'N'
+            ? [
+                {
+                  section: 'Order to GRN',
+                  label: 'External Inspection Register',
+                  screen: 'otg-external-inspection' as MobileScreenId,
+                  module: 'otg' as PrimaryModule,
+                  icon: <ClipboardCheck style={smallIconSx} />,
+                  meta: `${otgMetrics.pendingExternal} pending`,
+                },
+              ]
+            : []),
+          {
+            section: 'Order to GRN',
+            label: 'ASN Management',
+            screen: 'otg-asn' as MobileScreenId,
+            module: 'otg' as PrimaryModule,
+            icon: <Truck style={smallIconSx} />,
+            meta: `${otgMetrics.asnStages.total} active · ${otgMetrics.pendingAsn} pending`,
+          },
+          ...(otgModuleFlags?.otgInspection !== 'N'
+            ? [
+                {
+                  section: 'Order to GRN',
+                  label: 'Pending Internal Inspection',
+                  screen: 'otg-pending-internal-inspection' as MobileScreenId,
+                  module: 'otg' as PrimaryModule,
+                  icon: <ClipboardCheck style={smallIconSx} />,
+                  meta: `${otgMetrics.pendingInternalInspection} pending`,
+                },
+                {
+                  section: 'Order to GRN',
+                  label: 'Internal & Joint Inspection',
+                  screen: 'otg-internal-joint-inspection' as MobileScreenId,
+                  module: 'otg' as PrimaryModule,
+                  icon: <ShieldCheck style={smallIconSx} />,
+                  meta: 'QA log',
+                },
+              ]
+            : []),
+          {
+            section: 'Order to GRN',
+            label: 'Messages',
+            screen: 'otg-messages' as MobileScreenId,
+            module: 'otg' as PrimaryModule,
+            icon: <MessageSquare style={smallIconSx} />,
+            meta: 'Buyer desk',
+          },
+          {
+            section: 'Order to GRN',
+            label: 'Upload',
+            screen: 'otg-upload' as MobileScreenId,
+            module: 'otg' as PrimaryModule,
+            icon: <Upload style={smallIconSx} />,
+            meta: 'Invoices & Docs',
+          },
+        ]
+      : []),
   ];
 
   const filteredDrawer = drawerItems.filter(
@@ -391,7 +632,7 @@ export const MobileShell: React.FC<MobileShellProps> = ({
       item.section.toLowerCase().includes(drawerSearch.toLowerCase())
   );
 
-  const groupedSections = ['E-Sourcing', 'Order to GRN'] as const;
+  const groupedSections = ['Workspaces & Accounts', 'E-Sourcing', 'Order to GRN'] as const;
 
   const handleSelectScreen = (screen: MobileScreenId, module?: PrimaryModule) => {
     setLauncherOpen(false);
@@ -399,11 +640,15 @@ export const MobileShell: React.FC<MobileShellProps> = ({
   };
 
   const moduleLabel =
-    activeModule === 'esourcing'
-      ? 'E-Sourcing'
-      : activeModule === 'otg'
-        ? 'Order to GRN'
-        : 'Auction';
+    activeModule === 'home'
+      ? experienceVersion === 'v1'
+        ? 'Workspace Dashboard'
+        : 'Unified Dashboard'
+      : activeModule === 'esourcing'
+        ? 'E-Sourcing'
+        : activeModule === 'otg'
+          ? 'Order to GRN'
+          : 'Auction';
 
   const cardSx = {
     ...mobileCardSx,
@@ -416,13 +661,20 @@ export const MobileShell: React.FC<MobileShellProps> = ({
     gap: 2,
   } as const;
 
+  const enabledPermissionNames = [
+    permissions.eSourcing ? 'E-Sourcing' : null,
+    permissions.orderToGrn ? 'Order to GRN' : null,
+    permissions.auctions ? 'Auctions' : null,
+    permissions.notifications ? 'Notifications' : null,
+  ].filter(Boolean);
+
   const renderInnerView = () => {
     if (activeScreen === 'more-drawer') {
       return (
-        <Box className="thin-scrollbar" sx={scrollPaneSx}>
+        <Box className="thin-scrollbar vendx-stagger" sx={scrollPaneSx}>
           <Box>
             <Typography variant="overline" color="text.secondary">
-              All Vend-X Modules
+              Authorized Vend-X Modules
             </Typography>
             <Typography variant="h6" sx={{ fontWeight: 700, letterSpacing: '-0.02em', mt: 0.25 }}>
               Module Directory
@@ -483,7 +735,7 @@ export const MobileShell: React.FC<MobileShellProps> = ({
                               sx={{
                                 width: 36,
                                 height: 36,
-                                borderRadius: '12px',
+                                borderRadius: '10px',
                                 bgcolor: (t) =>
                                   t.palette.mode === 'dark' ? 'grey.800' : 'grey.100',
                                 color: 'primary.main',
@@ -520,22 +772,36 @@ export const MobileShell: React.FC<MobileShellProps> = ({
             );
           })}
 
+          {activeAccount && !permissions.auctions && (
+            <Paper sx={{ ...cardSx, p: 2, borderColor: 'warning.200' }}>
+              <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.primary' }}>
+                Auctions Unavailable in This Workspace
+              </Typography>
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+                {activeAccount.reasonsNoAccess?.auctions ??
+                  'This vendor account does not have permission to view or bid in auctions.'}
+              </Typography>
+            </Paper>
+          )}
+
           <Paper sx={{ ...cardSx, p: 2 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Box>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
+              <Box sx={{ minWidth: 0 }}>
                 <Typography variant="caption" color="text.secondary">
-                  Tenant & Session
+                  Active Workspace
                 </Typography>
-                <Typography variant="body2" sx={{ fontWeight: 600, mt: 0.25 }}>
-                  Godrej · Vendor Account (R)
+                <Typography variant="body2" sx={{ fontWeight: 600, mt: 0.25 }} noWrap>
+                  {activeAccount
+                    ? `${activeAccount.buyerOrgName} · ${activeAccount.accountId}`
+                    : 'No workspace selected'}
                 </Typography>
               </Box>
               <Button
                 size="small"
-                onClick={() => handleSelectScreen('account-profile')}
-                sx={{ minHeight: 44, fontWeight: 600 }}
+                onClick={onOpenSwitcher}
+                sx={{ minHeight: 40, fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0 }}
               >
-                Account
+                Switch
               </Button>
             </Box>
             <Divider sx={{ my: 1.5 }} />
@@ -562,77 +828,146 @@ export const MobileShell: React.FC<MobileShellProps> = ({
     }
 
     if (activeScreen === 'notifications') {
+      if (!activeAccount) {
+        const accountsWithAlerts = accounts.filter(
+          (a) => (a.unreadNotifications ?? 0) > 0 || a.activity.pendingActions > 0
+        );
+        return (
+          <Box className="thin-scrollbar vendx-stagger" sx={scrollPaneSx}>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Typography variant="h6" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>
+                Account Alerts
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                Select an account to open
+              </Typography>
+            </Box>
+            <Paper sx={cardSx}>
+              <List disablePadding>
+                {accountsWithAlerts.length === 0 ? (
+                  <Box sx={{ p: 3, textAlign: 'center' }}>
+                    <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                      No pending alerts across accounts
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+                      Select any vendor account from Home to inspect its workspace.
+                    </Typography>
+                  </Box>
+                ) : (
+                  accountsWithAlerts.map((acc, idx) => (
+                    <React.Fragment key={acc.id}>
+                      {idx > 0 && <Divider />}
+                      <ListItemButton
+                        onClick={() => onSelectAccount(acc)}
+                        sx={{ flexDirection: 'column', alignItems: 'stretch', p: 2, gap: 0.5 }}
+                      >
+                        <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
+                          <Typography variant="caption" color="primary.main" sx={{ fontWeight: 700 }}>
+                            {acc.buyerOrgName} · {acc.accountId}
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary" className="tabular-nums">
+                            {acc.unreadNotifications ?? 0} unread
+                          </Typography>
+                        </Box>
+                        <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                          {acc.activity.pendingActions} pending actions in {acc.plantLocation}
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary">
+                          Tap to open workspace and inspect notifications
+                        </Typography>
+                      </ListItemButton>
+                    </React.Fragment>
+                  ))
+                )}
+              </List>
+            </Paper>
+          </Box>
+        );
+      }
+
       return (
-        <Box className="thin-scrollbar" sx={scrollPaneSx}>
+        <Box className="thin-scrollbar vendx-stagger" sx={scrollPaneSx}>
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <Typography variant="h6" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>
               Notifications
             </Typography>
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" color="text.secondary" className="tabular-nums">
               {unreadNotifications} unread
             </Typography>
           </Box>
           <Paper sx={cardSx}>
             <List disablePadding>
-              <ListItemButton
-                onClick={() => handleSelectScreen('otg-delivery-schedules', 'otg')}
-                sx={{ flexDirection: 'column', alignItems: 'stretch', p: 2, gap: 0.5 }}
-              >
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
-                  <Typography variant="caption" color="error.main" sx={{ fontWeight: 600 }}>
-                    Overdue Schedule Alert
-                  </Typography>
-                  <Typography variant="caption" color="text.disabled" className="tabular-nums">
-                    Just now
-                  </Typography>
-                </Box>
-                <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                  25 Delivery Schedules are overdue
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  Order to GRN · Tap to inspect overdue schedule queue
-                </Typography>
-              </ListItemButton>
-              <Divider />
-              <ListItemButton
-                onClick={() => handleSelectScreen('otg-purchase-orders', 'otg')}
-                sx={{ flexDirection: 'column', alignItems: 'stretch', p: 2, gap: 0.5 }}
-              >
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
-                  <Typography variant="caption" color="warning.main" sx={{ fontWeight: 600 }}>
-                    PO Action Required
-                  </Typography>
-                  <Typography variant="caption" color="text.disabled" className="tabular-nums">
-                    Today
-                  </Typography>
-                </Box>
-                <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                  65 Purchase Orders pending acceptance
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  73 shipments pending ASN creation
-                </Typography>
-              </ListItemButton>
-              <Divider />
-              <ListItemButton
-                onClick={() => handleSelectScreen('otg-asn', 'otg')}
-                sx={{ flexDirection: 'column', alignItems: 'stretch', p: 2, gap: 0.5 }}
-              >
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
-                  <Typography variant="caption" color="info.main" sx={{ fontWeight: 600 }}>
-                    ASN Lifecycle Update
-                  </Typography>
-                  <Typography variant="caption" color="text.disabled" className="tabular-nums">
-                    Yesterday
-                  </Typography>
-                </Box>
-                <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                  22 ASNs Pending for RR · 9 In transit
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  2 GRNs created successfully
-                </Typography>
-              </ListItemButton>
+              {permissions.orderToGrn && (
+                <>
+                  <ListItemButton
+                    onClick={() => handleSelectScreen('otg-delivery-schedules', 'otg')}
+                    sx={{ flexDirection: 'column', alignItems: 'stretch', p: 2, gap: 0.5 }}
+                  >
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
+                      <Typography variant="caption" color="error.main" sx={{ fontWeight: 600 }}>
+                        Delivery Schedule Update
+                      </Typography>
+                      <Typography variant="caption" color="text.disabled" className="tabular-nums">
+                        Today
+                      </Typography>
+                    </Box>
+                    <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                      {otgMetrics.dsStages.overdue} Overdue · {otgMetrics.dsStages.today} Due Today
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {activeAccount?.buyerOrgName} · Tap to inspect schedule queue
+                    </Typography>
+                  </ListItemButton>
+                  <Divider />
+                  <ListItemButton
+                    onClick={() => handleSelectScreen('otg-purchase-orders', 'otg')}
+                    sx={{ flexDirection: 'column', alignItems: 'stretch', p: 2, gap: 0.5 }}
+                  >
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
+                      <Typography variant="caption" color="warning.main" sx={{ fontWeight: 600 }}>
+                        PO Action Required
+                      </Typography>
+                      <Typography variant="caption" color="text.disabled" className="tabular-nums">
+                        Today
+                      </Typography>
+                    </Box>
+                    <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                      {otgMetrics.poStages.pending} Purchase Orders pending acknowledgement
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {otgMetrics.pendingAsn} shipments pending ASN creation
+                    </Typography>
+                  </ListItemButton>
+                </>
+              )}
+              {messages.map((msg, idx) => (
+                <React.Fragment key={msg.id}>
+                  {(permissions.orderToGrn || idx > 0) && <Divider />}
+                  <ListItemButton
+                    onClick={() =>
+                      permissions.orderToGrn
+                        ? handleSelectScreen('otg-messages', 'otg')
+                        : undefined
+                    }
+                    sx={{ flexDirection: 'column', alignItems: 'stretch', p: 2, gap: 0.5 }}
+                  >
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
+                      <Typography variant="caption" color="info.main" sx={{ fontWeight: 600 }}>
+                        {msg.sender}
+                      </Typography>
+                      <Typography variant="caption" color="text.disabled" className="tabular-nums">
+                        {msg.timestamp}
+                      </Typography>
+                    </Box>
+                    <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                      {msg.subject}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {msg.preview}
+                    </Typography>
+                  </ListItemButton>
+                </React.Fragment>
+              ))}
             </List>
           </Paper>
         </Box>
@@ -641,31 +976,99 @@ export const MobileShell: React.FC<MobileShellProps> = ({
 
     if (activeScreen === 'account-profile') {
       return (
-        <Box className="thin-scrollbar" sx={scrollPaneSx}>
+        <Box className="thin-scrollbar vendx-stagger" sx={scrollPaneSx}>
           <Paper sx={{ ...cardSx, p: 2, display: 'flex', alignItems: 'center', gap: 1.75 }}>
             <Avatar
               sx={{
                 width: 48,
                 height: 48,
-                bgcolor: 'primary.dark',
+                bgcolor: '#1F3965',
                 fontWeight: 700,
-                fontSize: '1.125rem',
+                fontSize: '1rem',
+                borderRadius: '10px',
               }}
             >
-              R
+              {userProfile.initials}
             </Avatar>
             <Box sx={{ minWidth: 0 }}>
               <Typography variant="subtitle1" sx={{ fontWeight: 700 }} noWrap>
-                Vendor Representative (R)
+                {userProfile.fullName}
               </Typography>
-              <Typography variant="caption" color="text.secondary">
-                Buyer Organization: Godrej · Session Active
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }} noWrap>
+                {activeAccount
+                  ? `${activeAccount.buyerOrgName} · ID ${activeAccount.accountId}`
+                  : userProfile.email}
               </Typography>
             </Box>
           </Paper>
 
           <Paper sx={cardSx}>
             <List disablePadding>
+              <ListItemButton onClick={onOpenSwitcher} sx={{ minHeight: 54, px: 2 }}>
+                <ListItemIcon sx={{ minWidth: 36 }}>
+                  <ArrowRightLeft style={smallIconSx} />
+                </ListItemIcon>
+                <ListItemText
+                  primary="Switch Active Workspace"
+                  secondary={
+                    activeAccount
+                      ? `${activeAccount.buyerOrgName} · ${activeAccount.plantLocation}`
+                      : 'Choose vendor workspace'
+                  }
+                  slotProps={{
+                    primary: { variant: 'body2', sx: { fontWeight: 600 } },
+                    secondary: { variant: 'caption' },
+                  }}
+                />
+                <ChevronRight style={{ width: 16, height: 16, opacity: 0.5 }} />
+              </ListItemButton>
+              <Divider />
+              <ListItemButton
+                onClick={() =>
+                  handleSelectScreen(
+                    experienceVersion === 'v2' ? 'v2-home' : 'vendor-workspace'
+                  )
+                }
+                sx={{ minHeight: 52, px: 2 }}
+              >
+                <ListItemIcon sx={{ minWidth: 36 }}>
+                  <Building2 style={smallIconSx} />
+                </ListItemIcon>
+                <ListItemText
+                  primary={
+                    experienceVersion === 'v2' ? 'Unified Multi-Account Home' : 'Your Workspaces'
+                  }
+                  secondary={`Browse all ${accounts.length} linked accounts`}
+                  slotProps={{
+                    primary: { variant: 'body2', sx: { fontWeight: 500 } },
+                    secondary: { variant: 'caption' },
+                  }}
+                />
+                <ChevronRight style={{ width: 16, height: 16, opacity: 0.5 }} />
+              </ListItemButton>
+              <Divider />
+              <ListItemButton
+                onClick={() =>
+                  onToggleExperienceVersion(experienceVersion === 'v2' ? 'v1' : 'v2')
+                }
+                sx={{ minHeight: 52, px: 2 }}
+              >
+                <ListItemIcon sx={{ minWidth: 36 }}>
+                  <LayoutGrid style={smallIconSx} />
+                </ListItemIcon>
+                <ListItemText
+                  primary={
+                    experienceVersion === 'v2'
+                      ? 'Switch to Version 1 (Workspaces)'
+                      : 'Switch to Version 2 (Unified Dashboard)'
+                  }
+                  slotProps={{ primary: { variant: 'body2', sx: { fontWeight: 500 } } }}
+                />
+                <Typography variant="caption" color="primary.main" sx={{ fontWeight: 700 }}>
+                  {experienceVersion.toUpperCase()}
+                </Typography>
+              </ListItemButton>
+              <Divider />
               <ListItemButton onClick={onToggleMobileDark} sx={{ minHeight: 52, px: 2 }}>
                 <ListItemIcon sx={{ minWidth: 36 }}>
                   {mobileDark ? <Moon style={smallIconSx} /> : <Sun style={smallIconSx} />}
@@ -681,10 +1084,12 @@ export const MobileShell: React.FC<MobileShellProps> = ({
               <Divider />
               <Box sx={{ px: 2, py: 1.5 }}>
                 <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.primary' }}>
-                  Role & Module Permissions
+                  Enabled Workspace Permissions
                 </Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                  E-Sourcing · Order to GRN · Reverse & R2A Auctions
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>
+                  {enabledPermissionNames.length > 0
+                    ? enabledPermissionNames.join(' · ')
+                    : 'No operational modules enabled'}
                 </Typography>
               </Box>
               <Divider />
@@ -696,7 +1101,7 @@ export const MobileShell: React.FC<MobileShellProps> = ({
                   helpdesk@mavenvista.com · 91-9033034314
                 </Typography>
               </Box>
-              {onLogoutOtg && (
+              {onLogoutOtg && permissions.orderToGrn && (
                 <>
                   <Divider />
                   <ListItemButton onClick={onLogoutOtg} sx={{ minHeight: 50, px: 2 }}>
@@ -728,440 +1133,546 @@ export const MobileShell: React.FC<MobileShellProps> = ({
     return children;
   };
 
-  const showOtgMenu = activeModule === 'otg' || activeScreen.startsWith('otg-');
+  const showOtgMenu =
+    permissions.orderToGrn && (activeModule === 'otg' || activeScreen.startsWith('otg-'));
 
   return (
     <VendxMuiProvider darkMode={mobileDark}>
       <MobileChromeProvider value={chromeApi}>
-      <Box
-        className={mobileDark ? 'dark' : undefined}
-        sx={{
-          position: 'relative',
-          width: '100%',
-          height: '100dvh',
-          maxWidth: 430,
-          mx: 'auto',
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
-          bgcolor: 'background.default',
-          color: 'text.primary',
-          transition: 'background-color 0.2s ease, color 0.2s ease',
-        }}
-      >
-        <AppBar
-          position="static"
-          sx={{
-            flexShrink: 0,
-            bgcolor: 'background.paper',
-            color: 'text.primary',
-            borderBottom: '1px solid',
-            borderColor: 'grey.200',
-            boxShadow: 'none',
-            pt: 'env(safe-area-inset-top)',
-          }}
-        >
-          <Toolbar
-            disableGutters
-            sx={{
-              minHeight: 52,
-              height: 52,
-              px: 1.5,
-              gap: 1,
-              justifyContent: 'space-between',
-            }}
-          >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
-              {canGoBack && onBack ? (
-                <IconButton
-                  onClick={onBack}
-                  aria-label="Go back"
-                  sx={{ width: 44, height: 44, ml: -0.75 }}
-                >
-                  <ChevronLeft style={{ width: 20, height: 20 }} />
-                </IconButton>
-              ) : (
-                <IconButton
-                  onClick={() => handleSelectScreen('more-drawer')}
-                  aria-label="Open module directory"
-                  sx={{ width: 44, height: 44, ml: -0.5, borderRadius: '12px' }}
-                >
-                  <Typography
-                    component="span"
-                    sx={{
-                      fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif",
-                      fontWeight: 800,
-                      fontSize: 14,
-                      letterSpacing: '-0.02em',
-                    }}
-                  >
-                    VEND
-                    <Box component="span" sx={{ color: 'primary.main' }}>
-                      X
-                    </Box>
-                  </Typography>
-                </IconButton>
-              )}
-              <Box key={screenTitle} className="animate-fade-in" sx={{ minWidth: 0 }}>
-                <Typography
-                  variant="overline"
-                  color="text.secondary"
-                  sx={{ display: 'block', lineHeight: 1, fontSize: 10 }}
-                  noWrap
-                >
-                  {moduleLabel}
-                </Typography>
-                <Typography
-                  variant="body2"
-                  sx={{ fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.2, mt: 0.25 }}
-                  noWrap
-                >
-                  {screenTitle}
-                </Typography>
-              </Box>
-            </Box>
-
-            <IconButton
-              onClick={() => handleSelectScreen('account-profile')}
-              aria-label="Godrej vendor profile"
-              sx={{ width: 44, height: 44 }}
-            >
-              <Avatar
-                sx={{
-                  width: 28,
-                  height: 28,
-                  bgcolor: 'text.primary',
-                  color: 'background.paper',
-                  fontSize: 12,
-                  fontWeight: 700,
-                }}
-              >
-                R
-              </Avatar>
-            </IconButton>
-          </Toolbar>
-        </AppBar>
-
         <Box
-          component="main"
+          className={mobileDark ? 'dark' : undefined}
           sx={{
             position: 'relative',
-            flex: 1,
+            width: '100%',
+            height: '100dvh',
+            maxWidth: 430,
+            mx: 'auto',
             display: 'flex',
             flexDirection: 'column',
-            minHeight: 0,
             overflow: 'hidden',
-            // Keep screen overlays above the floating dock while a sheet is open.
-            zIndex: hideBottomNavbar ? 40 : 0,
+            bgcolor: 'background.default',
+            color: 'text.primary',
+            transition: 'background-color 0.2s ease, color 0.2s ease',
           }}
         >
+          {!hideAppBar && (
+            <AppBar
+              position="static"
+              sx={{
+                flexShrink: 0,
+                bgcolor: 'background.paper',
+                color: 'text.primary',
+                borderBottom: '1px solid',
+                borderColor: 'grey.200',
+                boxShadow: 'none',
+                pt: 'env(safe-area-inset-top)',
+              }}
+            >
+              <Toolbar
+                disableGutters
+                sx={{
+                  minHeight: 56,
+                  height: 56,
+                  px: 1.25,
+                  gap: 0.75,
+                  justifyContent: 'space-between',
+                }}
+              >
+                {/* Left: Back or Brand + Active Screen */}
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minWidth: 0, flex: 1 }}>
+                  {canGoBack && onBack ? (
+                    <IconButton
+                      onClick={onBack}
+                      aria-label="Go back"
+                      sx={{ width: 40, height: 40, ml: -0.5, flexShrink: 0 }}
+                    >
+                      <ChevronLeft style={{ width: 20, height: 20 }} />
+                    </IconButton>
+                  ) : (
+                    <IconButton
+                      onClick={() => handleSelectScreen('more-drawer')}
+                      aria-label="Open module directory"
+                      sx={{ width: 42, height: 42, ml: -0.25, borderRadius: '10px', flexShrink: 0 }}
+                    >
+                      <Typography
+                        component="span"
+                        sx={{
+                          fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif",
+                          fontWeight: 800,
+                          fontSize: 13,
+                          letterSpacing: '-0.02em',
+                        }}
+                      >
+                        VEND
+                        <Box component="span" sx={{ color: 'primary.main' }}>
+                          X
+                        </Box>
+                      </Typography>
+                    </IconButton>
+                  )}
+                  <Box key={screenTitle} className="animate-fade-in" sx={{ minWidth: 0 }}>
+                    <Typography
+                      variant="overline"
+                      color="text.secondary"
+                      sx={{ display: 'block', lineHeight: 1, fontSize: 9.5 }}
+                      noWrap
+                    >
+                      {moduleLabel}
+                    </Typography>
+                    <Typography
+                      variant="body2"
+                      sx={{ fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.2, mt: 0.25 }}
+                      noWrap
+                    >
+                      {screenTitle}
+                    </Typography>
+                  </Box>
+                </Box>
+
+                {/* Right: Account Switcher Trigger + User Avatar */}
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
+                  {activeAccount && (
+                    <Button
+                      type="button"
+                      onClick={onOpenSwitcher}
+                      className="vendx-press"
+                      aria-label={`Switch account from ${activeAccount.buyerOrgName} (${activeAccount.accountId})`}
+                      sx={{
+                        minHeight: 38,
+                        maxWidth: 162,
+                        px: 1.1,
+                        py: 0.4,
+                        borderRadius: '8px',
+                        border: '1px solid',
+                        borderColor: MOBILE_BORDER,
+                        bgcolor: (t) => (t.palette.mode === 'dark' ? 'grey.900' : 'grey.50'),
+                        color: 'text.primary',
+                        textTransform: 'none',
+                        justifyContent: 'space-between',
+                        gap: 0.75,
+                        '&:hover': {
+                          bgcolor: (t) => (t.palette.mode === 'dark' ? 'grey.800' : 'grey.100'),
+                        },
+                      }}
+                    >
+                      <Box sx={{ minWidth: 0, textAlign: 'left' }}>
+                        <Typography
+                          variant="caption"
+                          noWrap
+                          sx={{
+                            display: 'block',
+                            fontWeight: 700,
+                            fontSize: 10.5,
+                            lineHeight: 1.15,
+                            color: 'text.primary',
+                          }}
+                        >
+                          {activeAccount.buyerOrgName}
+                        </Typography>
+                        <Typography
+                          variant="caption"
+                          noWrap
+                          className="font-mono"
+                          sx={{
+                            display: 'block',
+                            fontSize: 9.5,
+                            lineHeight: 1.15,
+                            color: 'text.secondary',
+                          }}
+                        >
+                          {activeAccount.accountId}
+                        </Typography>
+                      </Box>
+                      <ChevronDown style={{ width: 14, height: 14, flexShrink: 0, opacity: 0.7 }} />
+                    </Button>
+                  )}
+
+                  <IconButton
+                    onClick={() => handleSelectScreen('account-profile')}
+                    className="vendx-press"
+                    aria-label="Vendor account profile"
+                    sx={{ width: 40, height: 40 }}
+                  >
+                    <Avatar
+                      sx={{
+                        width: 28,
+                        height: 28,
+                        bgcolor: '#1F3965',
+                        color: '#ffffff',
+                        fontSize: 11,
+                        fontWeight: 700,
+                        borderRadius: '8px',
+                      }}
+                    >
+                      {userProfile.initials}
+                    </Avatar>
+                  </IconButton>
+                </Box>
+              </Toolbar>
+            </AppBar>
+          )}
+
           <Box
-            key={activeScreen}
-            className="animate-fade-in"
-            sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }}
-          >
-            {renderInnerView()}
-          </Box>
-
-          <Snackbar
-            open={Boolean(toastMessage)}
-            message={toastMessage ?? ''}
-            anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+            component="main"
             sx={{
-              position: 'absolute',
-              bottom: hideBottomNavbar ? 96 : 136,
-              left: 12,
-              right: 12,
-              width: 'auto',
-              '& .MuiSnackbarContent-root': {
-                justifyContent: 'center',
-                bgcolor: (t) => (t.palette.mode === 'dark' ? '#f1f5f9' : '#0f172a'),
-                color: (t) => (t.palette.mode === 'dark' ? '#0f172a' : '#ffffff'),
-                fontSize: 12,
-                fontWeight: 500,
-                boxShadow: 6,
-              },
+              position: 'relative',
+              flex: 1,
+              display: 'flex',
+              flexDirection: 'column',
+              minHeight: 0,
+              overflow: 'hidden',
+              zIndex: hideBottomNavbar ? 40 : 0,
             }}
-          />
+          >
+            <Box
+              key={`${activeAccount?.id ?? 'none'}-${activeScreen}`}
+              className={screenTransitionClass}
+              sx={{
+                flex: 1,
+                display: 'flex',
+                flexDirection: 'column',
+                minHeight: 0,
+                overflow: 'hidden',
+              }}
+            >
+              {renderInnerView()}
+            </Box>
 
-          {!hideBottomNavbar && (
-            <Backdrop
-              open={launcherOpen}
-              onClick={() => setLauncherOpen(false)}
+            <Snackbar
+              open={Boolean(toastMessage)}
+              message={toastMessage ?? ''}
+              anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
               sx={{
                 position: 'absolute',
-                zIndex: 25,
-                bgcolor: (t) =>
-                  t.palette.mode === 'dark' ? 'rgba(0,0,0,0.45)' : 'rgba(15,23,42,0.15)',
-                backdropFilter: 'blur(2px)',
+                bottom: hideBottomNavbar ? 24 : 136,
+                left: 12,
+                right: 12,
+                width: 'auto',
+                '& .MuiSnackbarContent-root': {
+                  justifyContent: 'center',
+                  bgcolor: (t) => (t.palette.mode === 'dark' ? '#f1f5f9' : '#0f172a'),
+                  color: (t) => (t.palette.mode === 'dark' ? '#0f172a' : '#ffffff'),
+                  fontSize: 12,
+                  fontWeight: 500,
+                  boxShadow: 6,
+                },
               }}
+            />
+
+            {!hideBottomNavbar && (
+              <Backdrop
+                open={launcherOpen}
+                onClick={() => setLauncherOpen(false)}
+                sx={{
+                  position: 'absolute',
+                  zIndex: 25,
+                  bgcolor: (t) =>
+                    t.palette.mode === 'dark' ? 'rgba(0,0,0,0.45)' : 'rgba(15,23,42,0.15)',
+                  backdropFilter: 'blur(2px)',
+                }}
+              />
+            )}
+
+            {!hideBottomNavbar && launcherOpen && (
+              <Paper
+                className="vendx-pop-in"
+                sx={{
+                  position: 'absolute',
+                  bottom: 88,
+                  left: 14,
+                  right: 14,
+                  zIndex: 30,
+                  borderRadius: '20px',
+                  bgcolor: (t) =>
+                    t.palette.mode === 'dark' ? 'rgba(15,23,42,0.95)' : 'rgba(255,255,255,0.96)',
+                  backdropFilter: 'blur(24px)',
+                  border: 1,
+                  borderColor: MOBILE_BORDER,
+                  boxShadow: 6,
+                  p: 1.75,
+                  transformOrigin: 'bottom right',
+                }}
+              >
+                <Box
+                  className="vendx-stagger"
+                  sx={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(4, 1fr)',
+                    columnGap: 1,
+                    rowGap: 1.5,
+                  }}
+                >
+                  {quickGridItems.map((item) => {
+                    const active = activeScreen === item.screen;
+                    return (
+                      <Button
+                        key={item.screen}
+                        className="vendx-press"
+                        onClick={() => handleSelectScreen(item.screen, item.module)}
+                        sx={{
+                          flexDirection: 'column',
+                          minHeight: 70,
+                          p: 0,
+                          color: 'inherit',
+                          '&:hover': { bgcolor: 'transparent' },
+                        }}
+                      >
+                        <Box
+                          sx={{
+                            width: 52,
+                            height: 52,
+                            borderRadius: '14px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            bgcolor: active
+                              ? (t) => (t.palette.mode === 'dark' ? 'grey.700' : 'grey.200')
+                              : (t) =>
+                                  t.palette.mode === 'dark'
+                                    ? 'rgba(30,41,59,0.85)'
+                                    : 'rgba(241,245,249,0.9)',
+                            color: 'text.primary',
+                            outline: active ? '1px solid' : 'none',
+                            outlineColor: 'divider',
+                          }}
+                        >
+                          {item.icon}
+                        </Box>
+                        <Typography
+                          variant="caption"
+                          sx={{
+                            mt: 0.75,
+                            fontSize: 11,
+                            lineHeight: 1.2,
+                            textAlign: 'center',
+                            width: '100%',
+                            px: 0.25,
+                            fontWeight: active ? 600 : 500,
+                            color: active ? 'text.primary' : 'text.secondary',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {item.label}
+                        </Typography>
+                      </Button>
+                    );
+                  })}
+                </Box>
+              </Paper>
+            )}
+
+            {experienceVersion === 'v1' && (
+              <Box
+                component="nav"
+                aria-label="Primary mobile navigation"
+                aria-hidden={hideBottomNavbar}
+                className={hideBottomNavbar ? undefined : 'vendx-dock-in'}
+                sx={{
+                  position: 'absolute',
+                  left: 14,
+                  right: 14,
+                  zIndex: 30,
+                  bottom: 'max(0.75rem, env(safe-area-inset-bottom))',
+                  pointerEvents: 'none',
+                  display: hideBottomNavbar ? 'none' : 'block',
+                  visibility: hideBottomNavbar ? 'hidden' : 'visible',
+                }}
+              >
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.25 }}>
+                  <Paper elevation={0} sx={mobileDockPillSx}>
+                    <Box
+                      sx={{
+                        ...mobileDockThumbSx,
+                        width: `calc((100% - 12px) / ${Math.max(1, dockTabs.length)})`,
+                        transform: `translateX(${activeTabIndex * 100}%)`,
+                        bgcolor: (t) =>
+                          t.palette.mode === 'dark' ? 'rgba(9, 107, 239, 0.22)' : 'primary.50',
+                      }}
+                    />
+                    <Box
+                      sx={{
+                        position: 'relative',
+                        zIndex: 1,
+                        display: 'grid',
+                        gridTemplateColumns: `repeat(${Math.max(1, dockTabs.length)}, 1fr)`,
+                        height: '100%',
+                        alignItems: 'center',
+                      }}
+                    >
+                      {dockTabs.map((item) => {
+                        const Icon = item.icon;
+                        const active = isDockTabActive(item.key);
+                        return (
+                          <IconButton
+                            key={item.key}
+                            title={item.label}
+                            aria-label={item.label}
+                            aria-current={active ? 'page' : undefined}
+                            onClick={() => handleSelectScreen(item.target, item.module)}
+                            sx={{
+                              height: 46,
+                              borderRadius: 999,
+                              color: active ? 'primary.main' : 'text.secondary',
+                              '&:hover': {
+                                bgcolor: 'transparent',
+                                color: active ? 'primary.main' : 'text.primary',
+                              },
+                            }}
+                          >
+                            <Box sx={{ position: 'relative', display: 'flex' }}>
+                              <Icon
+                                style={{
+                                  width: 21,
+                                  height: 21,
+                                  transform: active ? 'scale(1.08)' : 'scale(1)',
+                                  transition: 'transform 0.3s',
+                                }}
+                                strokeWidth={active ? 2.35 : 1.75}
+                              />
+                              {item.badge && (
+                                <Box
+                                  sx={{
+                                    position: 'absolute',
+                                    top: -2,
+                                    right: -2,
+                                    width: 8,
+                                    height: 8,
+                                    borderRadius: '50%',
+                                    bgcolor: 'primary.main',
+                                    outline: '2px solid',
+                                    outlineColor: 'background.paper',
+                                  }}
+                                />
+                              )}
+                            </Box>
+                          </IconButton>
+                        );
+                      })}
+                    </Box>
+                  </Paper>
+
+                  <Box
+                    sx={{
+                      transition: 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
+                      opacity: showOtgMenu ? 1 : 0,
+                      transform: showOtgMenu ? 'scale(1)' : 'scale(0.75)',
+                      width: showOtgMenu ? 58 : 0,
+                      pointerEvents: showOtgMenu ? 'auto' : 'none',
+                      mr: showOtgMenu ? 0 : -1.25,
+                      overflow: 'hidden',
+                    }}
+                  >
+                    <Fab
+                      size="medium"
+                      onClick={() => setLauncherOpen((open) => !open)}
+                      aria-label={launcherOpen ? 'Close OTG menu' : 'Open OTG menu'}
+                      aria-expanded={launcherOpen}
+                      sx={{
+                        width: 58,
+                        height: 58,
+                        bgcolor: (t) =>
+                          t.palette.mode === 'dark'
+                            ? 'rgba(15,23,42,0.92)'
+                            : 'rgba(255,255,255,0.92)',
+                        color: 'text.primary',
+                        backdropFilter: 'blur(20px)',
+                        border: 1,
+                        borderColor: MOBILE_BORDER,
+                        boxShadow: 'none',
+                        '&:hover': {
+                          bgcolor: (t) =>
+                            t.palette.mode === 'dark'
+                              ? 'rgba(15,23,42,0.98)'
+                              : 'rgba(255,255,255,1)',
+                          boxShadow: 'none',
+                        },
+                        '&:active': { boxShadow: 'none' },
+                      }}
+                    >
+                      <Menu
+                        style={{
+                          width: 22,
+                          height: 22,
+                          transform: launcherOpen ? 'rotate(90deg)' : 'none',
+                          transition: 'transform 0.3s',
+                        }}
+                        strokeWidth={2}
+                        color={launcherOpen ? '#096bef' : 'currentColor'}
+                      />
+                    </Fab>
+                  </Box>
+                </Box>
+              </Box>
+            )}
+          </Box>
+
+          {/* Version 2 Permission-Aware Fixed Bottom Navigation */}
+          {experienceVersion === 'v2' && (
+            <PermissionAwareNavigation
+              activeAccount={activeAccount}
+              activeScreen={activeScreen}
+              activeModule={activeModule}
+              unreadNotifications={unreadNotifications}
+              hidden={hideBottomNavbar}
+              onNavigate={onNavigate}
             />
           )}
 
-          {!hideBottomNavbar && launcherOpen && (
-            <Paper
+          {/* Account Switcher Bottom Sheet confined cleanly within the 430px phone container */}
+          {accountSwitcherOpen && (
+            experienceVersion === 'v2' ? (
+              <AccountSwitcherBottomSheet
+                open={accountSwitcherOpen}
+                accounts={accounts}
+                activeAccountId={activeAccount?.id ?? null}
+                switchingAccountId={switchingAccountId}
+                onSelectAccount={onSelectAccount}
+                onGoHome={() => handleSelectScreen('v2-home', 'home')}
+                onClose={onCloseSwitcher}
+              />
+            ) : activeAccount ? (
+              <AccountSwitcherSheet
+                platform="ios"
+                accounts={accounts}
+                activeAccountId={activeAccount.id}
+                switchingAccountId={switchingAccountId}
+                onSelectAccount={onSelectAccount}
+                onOpenAllWorkspaces={() => handleSelectScreen('vendor-workspace')}
+                onClose={onCloseSwitcher}
+              />
+            ) : null
+          )}
+
+          {/* Account Switching Feedback Overlay */}
+          {switchingAccountId && !accountSwitcherOpen && (
+            <Backdrop
+              open
+              className="vendx-backdrop-in"
               sx={{
                 position: 'absolute',
-                bottom: 88,
-                left: 14,
-                right: 14,
-                zIndex: 30,
-                borderRadius: '28px',
-                bgcolor: (t) =>
-                  t.palette.mode === 'dark' ? 'rgba(15,23,42,0.95)' : 'rgba(255,255,255,0.95)',
-                backdropFilter: 'blur(24px)',
-                border: 1,
-                borderColor: MOBILE_BORDER,
-                boxShadow: 6,
-                p: 1.75,
+                zIndex: 60,
+                bgcolor: 'rgba(15, 23, 42, 0.45)',
+                backdropFilter: 'blur(2px)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 1.5,
+                color: '#fff',
               }}
             >
               <Box
-                sx={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(4, 1fr)',
-                  columnGap: 1,
-                  rowGap: 1.5,
-                }}
+                className="vendx-dialog-pop"
+                sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5 }}
               >
-                {quickGridItems.map((item) => {
-                  const active = activeScreen === item.screen;
-                  return (
-                    <Button
-                      key={item.screen}
-                      onClick={() => handleSelectScreen(item.screen, item.module)}
-                      sx={{
-                        flexDirection: 'column',
-                        minHeight: 70,
-                        p: 0,
-                        color: 'inherit',
-                        '&:hover': { bgcolor: 'transparent' },
-                      }}
-                    >
-                      <Box
-                        sx={{
-                          width: 54,
-                          height: 54,
-                          borderRadius: '16px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          bgcolor: active
-                            ? (t) => (t.palette.mode === 'dark' ? 'grey.700' : 'grey.200')
-                            : (t) =>
-                                t.palette.mode === 'dark'
-                                  ? 'rgba(30,41,59,0.85)'
-                                  : 'rgba(241,245,249,0.9)',
-                          color: 'text.primary',
-                          ring: active ? 1 : 0,
-                          outline: active ? '1px solid' : 'none',
-                          outlineColor: 'divider',
-                        }}
-                      >
-                        {item.icon}
-                      </Box>
-                      <Typography
-                        variant="caption"
-                        sx={{
-                          mt: 0.75,
-                          fontSize: 11,
-                          lineHeight: 1.2,
-                          textAlign: 'center',
-                          width: '100%',
-                          px: 0.25,
-                          fontWeight: active ? 600 : 500,
-                          color: active ? 'text.primary' : 'text.secondary',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {item.label}
-                      </Typography>
-                    </Button>
-                  );
-                })}
+                <CircularProgress size={28} color="inherit" />
+                <Typography variant="caption" sx={{ fontWeight: 600 }}>
+                  Switching workspace & loading permissions...
+                </Typography>
               </Box>
-            </Paper>
+            </Backdrop>
           )}
-
-          <Box
-              component="nav"
-              aria-label="Primary mobile navigation"
-              aria-hidden={hideBottomNavbar}
-              sx={{
-                position: 'absolute',
-                left: 14,
-                right: 14,
-                zIndex: 30,
-                bottom: 'max(0.75rem, env(safe-area-inset-bottom))',
-                pointerEvents: hideBottomNavbar ? 'none' : 'none',
-                display: hideBottomNavbar ? 'none' : 'block',
-                visibility: hideBottomNavbar ? 'hidden' : 'visible',
-              }}
-            >
-              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.25 }}>
-                <Paper elevation={0} sx={mobileDockPillSx}>
-                  <Box
-                    sx={{
-                      ...mobileDockThumbSx,
-                      transform: `translateX(${activeTabIndex * 100}%)`,
-                      bgcolor: (t) =>
-                        t.palette.mode === 'dark' ? 'rgba(9, 107, 239, 0.22)' : 'primary.50',
-                    }}
-                  />
-                  <Box
-                    sx={{
-                      position: 'relative',
-                      zIndex: 1,
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(4, 1fr)',
-                      height: '100%',
-                      alignItems: 'center',
-                    }}
-                  >
-                    {(
-                      [
-                        {
-                          key: 'register' as const,
-                          label: 'Register',
-                          icon: FileSpreadsheet,
-                          target: 'transaction-register' as MobileScreenId,
-                          module: 'esourcing' as PrimaryModule,
-                          badge: false,
-                        },
-                        {
-                          key: 'otg' as const,
-                          label: 'Order to GRN',
-                          icon: PackageCheck,
-                          target: 'otg-dashboard' as MobileScreenId,
-                          module: 'otg' as PrimaryModule,
-                          badge: false,
-                        },
-                        {
-                          key: 'alerts' as const,
-                          label: 'Notifications',
-                          icon: Bell,
-                          target: 'notifications' as MobileScreenId,
-                          module: activeModule,
-                          badge: unreadNotifications > 0,
-                        },
-                        {
-                          key: 'auctions' as const,
-                          label: 'Auctions',
-                          icon: Gavel,
-                          target: 'auction-list' as MobileScreenId,
-                          module: 'auction' as PrimaryModule,
-                          badge: false,
-                        },
-                      ]
-                    ).map((item) => {
-                      const Icon = item.icon;
-                      const active = isDockTabActive(item.key);
-                      return (
-                        <IconButton
-                          key={item.key}
-                          title={item.label}
-                          aria-label={item.label}
-                          aria-current={active ? 'page' : undefined}
-                          onClick={() => handleSelectScreen(item.target, item.module)}
-                          sx={{
-                            height: 46,
-                            borderRadius: 999,
-                            color: active ? 'primary.main' : 'text.secondary',
-                            '&:hover': {
-                              bgcolor: 'transparent',
-                              color: active ? 'primary.main' : 'text.primary',
-                            },
-                          }}
-                        >
-                          <Box sx={{ position: 'relative', display: 'flex' }}>
-                            <Icon
-                              style={{
-                                width: 21,
-                                height: 21,
-                                transform: active ? 'scale(1.08)' : 'scale(1)',
-                                transition: 'transform 0.3s',
-                              }}
-                              strokeWidth={active ? 2.35 : 1.75}
-                            />
-                            {item.badge && (
-                              <Box
-                                sx={{
-                                  position: 'absolute',
-                                  top: -2,
-                                  right: -2,
-                                  width: 8,
-                                  height: 8,
-                                  borderRadius: '50%',
-                                  bgcolor: 'primary.main',
-                                  outline: '2px solid',
-                                  outlineColor: 'background.paper',
-                                }}
-                              />
-                            )}
-                          </Box>
-                        </IconButton>
-                      );
-                    })}
-                  </Box>
-                </Paper>
-
-                <Box
-                  sx={{
-                    transition: 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
-                    opacity: showOtgMenu ? 1 : 0,
-                    transform: showOtgMenu ? 'scale(1)' : 'scale(0.75)',
-                    width: showOtgMenu ? 58 : 0,
-                    pointerEvents: showOtgMenu ? 'auto' : 'none',
-                    mr: showOtgMenu ? 0 : -1.25,
-                    overflow: 'hidden',
-                  }}
-                >
-                  <Fab
-                    size="medium"
-                    onClick={() => setLauncherOpen((open) => !open)}
-                    aria-label={launcherOpen ? 'Close OTG menu' : 'Open OTG menu'}
-                    aria-expanded={launcherOpen}
-                    sx={{
-                      width: 58,
-                      height: 58,
-                      bgcolor: (t) =>
-                        t.palette.mode === 'dark'
-                          ? 'rgba(15,23,42,0.92)'
-                          : 'rgba(255,255,255,0.92)',
-                      color: 'text.primary',
-                      backdropFilter: 'blur(20px)',
-                      border: 1,
-                      borderColor: MOBILE_BORDER,
-                      boxShadow: 'none',
-                      '&:hover': {
-                        bgcolor: (t) =>
-                          t.palette.mode === 'dark'
-                            ? 'rgba(15,23,42,0.98)'
-                            : 'rgba(255,255,255,1)',
-                        boxShadow: 'none',
-                      },
-                      '&:active': { boxShadow: 'none' },
-                    }}
-                  >
-                    <Menu
-                      style={{
-                        width: 22,
-                        height: 22,
-                        transform: launcherOpen ? 'rotate(90deg)' : 'none',
-                        transition: 'transform 0.3s',
-                        color: launcherOpen ? undefined : undefined,
-                      }}
-                      strokeWidth={2}
-                      color={launcherOpen ? '#096bef' : 'currentColor'}
-                    />
-                  </Fab>
-                </Box>
-              </Box>
-          </Box>
         </Box>
-      </Box>
       </MobileChromeProvider>
     </VendxMuiProvider>
   );

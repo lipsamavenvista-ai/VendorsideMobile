@@ -1311,6 +1311,7 @@ export const AuctionMobile: React.FC<AuctionMobileProps> = ({
 
         {showTermsModal && (
           <Box
+            className="vendx-backdrop-in"
             sx={{
               ...SHELL_OVERLAY_SX,
               bgcolor: 'rgba(2, 6, 23, 0.55)',
@@ -1319,6 +1320,7 @@ export const AuctionMobile: React.FC<AuctionMobileProps> = ({
             }}
           >
             <Paper
+              className="vendx-sheet-up"
               elevation={8}
               sx={{
                 width: '100%',
@@ -1551,7 +1553,7 @@ export const AuctionMobile: React.FC<AuctionMobileProps> = ({
         onTouchMove={handleTouchMove}
         onTouchEnd={finishPull}
         onMouseDown={handleMouseDown}
-        className="thin-scrollbar"
+        className="thin-scrollbar vendx-stagger"
         sx={{
           ...mobileListScrollSx,
           opacity: contentPulse ? 0.95 : 1,
@@ -1835,12 +1837,14 @@ export const AuctionMobile: React.FC<AuctionMobileProps> = ({
 
       {showFilterSheet && (
         <Box
+          className="vendx-backdrop-in"
           sx={{
             ...SHELL_OVERLAY_SX,
             bgcolor: 'rgba(2, 6, 23, 0.5)',
           }}
         >
           <Paper
+            className="vendx-sheet-up"
             elevation={0}
             sx={{
               width: '100%',
@@ -2090,6 +2094,7 @@ export const AuctionMobile: React.FC<AuctionMobileProps> = ({
 
       {showDateSheet && (
         <Box
+          className="vendx-backdrop-in"
           sx={{
             ...SHELL_OVERLAY_SX,
             bgcolor: 'rgba(2, 6, 23, 0.5)',
@@ -2097,6 +2102,7 @@ export const AuctionMobile: React.FC<AuctionMobileProps> = ({
           onClick={() => setShowDateSheet(false)}
         >
           <Paper
+            className="vendx-sheet-up"
             elevation={0}
             onClick={(e) => e.stopPropagation()}
             sx={{

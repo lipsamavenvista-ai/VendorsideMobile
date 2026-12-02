@@ -118,6 +118,7 @@ const segmentBtnSx = (active: boolean) => ({
   fontSize: 12,
   fontWeight: 600,
   textTransform: 'none' as const,
+  transition: 'all 180ms cubic-bezier(0.22, 1, 0.36, 1)',
   boxShadow: active ? 1 : 'none',
   bgcolor: active ? 'background.paper' : 'transparent',
   color: active ? 'text.primary' : 'text.secondary',
@@ -236,8 +237,8 @@ export const CreateAsnSheet: React.FC<CreateAsnSheetProps> = ({
   };
 
   return (
-    <Box sx={overlaySx}>
-      <Paper elevation={0} sx={{ ...sheetSx, maxHeight: '88%' }}>
+    <Box className="vendx-backdrop-in" sx={overlaySx}>
+      <Paper className="vendx-sheet-up" elevation={0} sx={{ ...sheetSx, maxHeight: '88%' }}>
         <Box sx={headerSx}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
             <Truck style={{ ...iconSm, color: '#1d4ed8', flexShrink: 0 }} />
@@ -518,8 +519,8 @@ export const RaiseInspectionSheet: React.FC<RaiseInspectionSheetProps> = ({
   };
 
   return (
-    <Box sx={overlaySx}>
-      <Paper elevation={0} sx={{ ...sheetSx, maxHeight: '84%' }}>
+    <Box className="vendx-backdrop-in" sx={overlaySx}>
+      <Paper className="vendx-sheet-up" elevation={0} sx={{ ...sheetSx, maxHeight: '84%' }}>
         <Box sx={headerSx}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <ClipboardCheck style={{ ...iconSm, color: '#1d4ed8' }} />
@@ -694,8 +695,8 @@ export const SendMessageSheet: React.FC<SendMessageSheetProps> = ({
   };
 
   return (
-    <Box sx={overlaySx}>
-      <Paper elevation={0} sx={{ ...sheetSx, maxHeight: '82%' }}>
+    <Box className="vendx-backdrop-in" sx={overlaySx}>
+      <Paper className="vendx-sheet-up" elevation={0} sx={{ ...sheetSx, maxHeight: '82%' }}>
         <Box sx={headerSx}>
           <Typography variant="body2" sx={{ fontWeight: 700 }}>
             Send PO Message
@@ -791,8 +792,8 @@ export const PoInspectionModal: React.FC<PoInspectionModalProps> = ({
   details,
   onClose,
 }) => (
-  <Box sx={overlaySx}>
-    <Paper elevation={0} sx={{ ...sheetSx, maxHeight: '75%' }}>
+  <Box className="vendx-backdrop-in" sx={overlaySx}>
+    <Paper className="vendx-sheet-up" elevation={0} sx={{ ...sheetSx, maxHeight: '75%' }}>
       <Box sx={headerSx}>
         <Box>
           <Typography variant="body2" sx={{ fontWeight: 700 }}>

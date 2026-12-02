@@ -114,7 +114,7 @@ const error = {
 const grey = {
   0: "#FFFFFF",
   50: "#F6F8FB",
-  100: "#ebeef2 ",
+  100: "#ebeef2",
   200: "#e5e9f2",
   300: "#dbdfea",
   400: "#b7c2d0",
@@ -165,7 +165,7 @@ theme = createTheme(theme, {
     grey: {
       0: "#FFFFFF",
       50: "#F6F8FB",
-      100: "#ebeef2 ",
+      100: "#ebeef2",
       200: "#e5e9f2",
       300: "#dbdfea",
       400: "#b7c2d0",

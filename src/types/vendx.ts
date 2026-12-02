@@ -4,9 +4,13 @@ export type MobilePlatform = 'ios' | 'android';
 
 export type DatasetMode = 'captured' | 'preview';
 
-export type PrimaryModule = 'esourcing' | 'otg' | 'auction';
+export type AppExperienceVersion = 'v1' | 'v2';
+
+export type PrimaryModule = 'home' | 'esourcing' | 'otg' | 'auction';
 
 export type MobileScreenId =
+  | 'v2-home'
+  | 'v2-account-dashboard'
   | 'transaction-register'
   | 'transaction-detail'
   | 'otg-dashboard'
@@ -24,7 +28,8 @@ export type MobileScreenId =
   | 'auction-detail'
   | 'more-drawer'
   | 'notifications'
-  | 'account-profile';
+  | 'account-profile'
+  | 'vendor-workspace';
 
 export type TransactionStatus = 'Ongoing' | 'Closed' | 'Expired' | 'EXPIRED';
 
@@ -626,4 +631,103 @@ export interface MobileScreenInventoryItem {
   purpose: string;
   navigationTier: 'Bottom Tab' | 'Detail Stack' | 'Drawer Module' | 'Utility Sheet';
   parityStatus: string;
+}
+
+export type WorkspaceModuleKey =
+  | 'eSourcing'
+  | 'orderToGrn'
+  | 'auctions'
+  | 'notifications';
+
+export type ModuleAccessStatus = 'enabled' | 'not_enabled' | 'no_access';
+
+export interface VendorUserProfile {
+  userId: string;
+  fullName: string;
+  initials: string;
+  email: string;
+  phone: string;
+  designation: string;
+  loginCredentialLabel: string;
+  sessionSource: 'live' | 'preview';
+}
+
+export interface VendorAccount {
+  id: string;
+  vendorCompanyName: string;
+  accountId: string;
+  buyerOrgName: string;
+  buyerOrgCode?: string;
+  plantLocation: string;
+  status: 'Active' | 'Inactive' | 'Suspended';
+  tenantHost?: OtgTenantHost;
+  permissions: Record<WorkspaceModuleKey, boolean>;
+  /**
+   * Backend-driven explicit access state per module.
+   * Unavailable statuses ("not_enabled" / "no_access") are only displayed when
+   * explicitly provided by backend permission configuration.
+   */
+  moduleAccessStatus?: Partial<Record<WorkspaceModuleKey, ModuleAccessStatus>>;
+  activity: {
+    pendingRfqs: number;
+    activeAuctions: number;
+    pendingPurchaseOrders: number;
+    pendingAsn: number;
+    pendingActions: number;
+  };
+  reasonsNoAccess?: Partial<Record<WorkspaceModuleKey, string>>;
+  otgFlags?: OtgModuleFlags;
+  unreadNotifications?: number;
+}
+
+export interface VendorWorkspaceDirectoryResponse {
+  profile: VendorUserProfile;
+  accounts: VendorAccount[];
+  source: 'live_api' | 'preview_fallback';
+}
+
+export interface AccountDashboardMetrics {
+  eSourcing: {
+    totalRfqs: number;
+    ongoingRfqs: number;
+    closedRfqs: number;
+    pendingQuotations: number;
+  };
+  auctions: {
+    ongoingAuctions: number;
+    upcomingAuctions: number;
+    completedAuctions: number;
+    liveBiddingAccess: boolean;
+  };
+  orderToGrn: {
+    pendingPos: number;
+    acceptedPos: number;
+    rejectedPos: number;
+    deliverySchedules: number;
+    pendingAsn: number;
+    grnCreated: number;
+    grnPending: number;
+  };
+  quality: {
+    externalInspections: number;
+    pendingInternalQa: number;
+    jointQa: number;
+    enabled: boolean;
+  };
+}
+
+export interface WorkspaceAccountDataBundle {
+  accountId: string;
+  transactions: TransactionRecord[];
+  otgMetrics: OtgDashboardMetrics;
+  otgFlags: OtgModuleFlags;
+  purchaseOrders: PurchaseOrderRecord[];
+  pendingAsnItems: OtgPendingAsnItem[];
+  deliverySchedules: DeliveryScheduleRecord[];
+  asns: AsnRecord[];
+  inspections: InspectionRecord[];
+  messages: VendorMessage[];
+  auctions: AuctionRecord[];
+  unreadNotifications: number;
+  dashboardMetrics: AccountDashboardMetrics;
 }

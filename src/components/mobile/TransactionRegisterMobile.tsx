@@ -753,6 +753,7 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
       {/* Quotation Submission Bottom Sheet / Modal */}
       {quotationModalRecord && (
         <Box
+          className="vendx-backdrop-in"
           sx={{
             ...SHELL_OVERLAY_SX,
             bgcolor: 'rgba(2,6,23,0.6)',
@@ -760,7 +761,7 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
           }}
         >
           <Paper
-            className="animate-fade-in"
+            className="vendx-sheet-up"
             elevation={8}
             sx={{
               width: '100%',
@@ -1204,6 +1205,7 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
       {/* Regret Confirmation Modal */}
       {regretModalRecord && (
         <Box
+          className="vendx-backdrop-in"
           sx={{
             ...SHELL_OVERLAY_SX,
             bgcolor: 'rgba(2,6,23,0.6)',
@@ -1214,7 +1216,7 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
           }}
         >
           <Paper
-            className="animate-fade-in"
+            className="vendx-dialog-pop"
             elevation={8}
             sx={{
               width: '100%',
@@ -1335,6 +1337,7 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
       {/* Terms and Conditions Sheet */}
       {termsModalRecord && (
         <Box
+          className="vendx-backdrop-in"
           sx={{
             ...SHELL_OVERLAY_SX,
             // keep legacy keys overwritten below
@@ -1346,7 +1349,7 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
           }}
         >
           <Paper
-            className="animate-fade-in"
+            className="vendx-sheet-up"
             elevation={8}
             sx={{
               width: '100%',
@@ -2397,6 +2400,7 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
 
         {threadOpen && (
           <Box
+            className="vendx-backdrop-in"
             sx={{
               ...SHELL_OVERLAY_SX,
               bgcolor: 'rgba(2,6,23,0.5)',
@@ -2404,6 +2408,7 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
             }}
           >
             <Paper
+              className="vendx-sheet-up"
               sx={{
                 width: '100%',
                 maxHeight: '82%',
@@ -3287,6 +3292,7 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
 
       {activeSheet && (
         <Box
+          className="vendx-backdrop-in"
           sx={{
             ...SHELL_OVERLAY_SX,
             bgcolor: 'rgba(2,6,23,0.5)',
@@ -3294,6 +3300,7 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
           }}
         >
           <Paper
+            className="vendx-sheet-up"
             sx={{
               width: '100%',
               maxHeight: '84%',

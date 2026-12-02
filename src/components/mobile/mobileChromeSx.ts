@@ -26,6 +26,7 @@ export const mobileCardSx = {
   borderColor: MOBILE_BORDER,
   borderRadius: '16px',
   boxShadow: 'none',
+  transition: 'border-color 180ms ease, background-color 180ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1)',
   /** Prevent flex scroll parents from compressing expanded cards into each other. */
   flexShrink: 0,
 } as const;
@@ -65,7 +66,9 @@ export const mobileChipBtnSx = {
   flexShrink: 0,
   textTransform: 'none' as const,
   boxShadow: 'none',
+  transition: 'transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease, border-color 180ms ease',
   '&:hover': { bgcolor: 'grey.50', boxShadow: 'none' },
+  '&:active': { transform: 'scale(0.97)' },
 };
 
 /** Filter / stage tabs — soft primary active (not black pill). */
@@ -83,11 +86,13 @@ export const mobileFilterTabSx = (active: boolean) => ({
   color: active ? 'primary.main' : 'text.secondary',
   border: '1px solid',
   borderColor: active ? 'primary.100' : MOBILE_BORDER,
+  transition: 'transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease, border-color 180ms ease, color 180ms ease',
   '&:hover': {
     bgcolor: active ? 'primary.50' : 'grey.50',
     borderColor: active ? 'primary.100' : 'grey.300',
     boxShadow: 'none',
   },
+  '&:active': { transform: 'scale(0.96)' },
 });
 
 /** Underline tabs (RFQ detail) — compact mobile chrome. */
@@ -202,7 +207,9 @@ export const mobileAttachBtnSx = {
   textTransform: 'none' as const,
   boxShadow: 'none',
   justifyContent: 'flex-start',
+  transition: 'transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease, border-color 180ms ease',
   '&:hover': { bgcolor: 'grey.50', boxShadow: 'none', borderColor: 'grey.300' },
+  '&:active': { transform: 'scale(0.98)' },
 } as const;
 
 /**
@@ -223,8 +230,9 @@ export const mobilePrimaryBtnSx = {
   textTransform: 'none' as const,
   gap: 0.75,
   boxShadow: 'none',
+  transition: 'transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease',
   '&:hover': { bgcolor: 'primary.dark', boxShadow: 'none' },
-  '&:active': { transform: 'scale(0.98)' },
+  '&:active': { transform: 'scale(0.97)' },
   '&.Mui-disabled': { bgcolor: 'primary.100', color: '#fff', opacity: 0.85 },
 } as const;
 
@@ -240,7 +248,9 @@ export const mobileCancelBtnSx = {
   fontWeight: 600,
   textTransform: 'none' as const,
   boxShadow: 'none',
+  transition: 'transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease, border-color 180ms ease',
   '&:hover': { bgcolor: 'grey.50', borderColor: 'grey.300', boxShadow: 'none' },
+  '&:active': { transform: 'scale(0.97)' },
 } as const;
 
 export const mobileDangerBtnSx = {
@@ -254,8 +264,9 @@ export const mobileDangerBtnSx = {
   textTransform: 'none' as const,
   gap: 0.75,
   boxShadow: 'none',
+  transition: 'transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease',
   '&:hover': { bgcolor: 'error.700', boxShadow: 'none' },
-  '&:active': { transform: 'scale(0.98)' },
+  '&:active': { transform: 'scale(0.97)' },
   '&.Mui-disabled': { bgcolor: 'error.200', color: '#fff', opacity: 0.85 },
 } as const;
 
@@ -330,7 +341,9 @@ export const mobileCardActionBtnSx = {
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   boxShadow: 'none',
+  transition: 'transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease, border-color 180ms ease',
   '&:hover': { bgcolor: 'grey.50', boxShadow: 'none' },
+  '&:active': { transform: 'scale(0.97)' },
 } as const;
 
 export const mobileCardDangerBtnSx = {
@@ -339,5 +352,6 @@ export const mobileCardDangerBtnSx = {
   color: 'error.main',
   gap: 0.5,
   '&:hover': { bgcolor: 'error.50', boxShadow: 'none', borderColor: 'error.300' },
+  '&:active': { transform: 'scale(0.97)' },
 } as const;
 

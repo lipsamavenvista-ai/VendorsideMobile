@@ -762,6 +762,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
 
           {confirmAction && (
             <Box
+              className="vendx-backdrop-in"
               sx={{
                 ...SHELL_OVERLAY_SX,
                 alignItems: 'center',
@@ -771,6 +772,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
               }}
             >
               <Paper
+                className="vendx-dialog-pop"
                 elevation={8}
                 sx={{
                   width: '100%',
@@ -935,7 +937,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
             </HorizontalStrip>
           </Stack>
 
-          <Box className="thin-scrollbar" sx={mobileListScrollSx}>
+          <Box className="thin-scrollbar vendx-stagger" sx={mobileListScrollSx}>
             {filteredPos.length === 0
               ? emptyCard('No Purchase Orders match the current filter.')
               : filteredPos.map((po) => {
@@ -989,7 +991,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
                       </Box>
 
                       {expanded && (
-                        <Box sx={expandedPanelSx}>
+                        <Box className="vendx-expand-in" sx={expandedPanelSx}>
                           <Typography sx={{ fontWeight: 500, color: 'text.primary' }}>{po.itemSummary}</Typography>
                           <Typography className="tabular-nums" sx={{ fontSize: 11, color: 'text.secondary' }}>
                             {po.plantName} ({po.plantCode}) · PO Date {po.poDate} · {po.incoterms}
@@ -1040,7 +1042,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
             </Stack>
           </Stack>
 
-          <Box className="thin-scrollbar" sx={mobileListScrollSx}>
+          <Box className="thin-scrollbar vendx-stagger" sx={mobileListScrollSx}>
             {filteredPending.length === 0
               ? emptyCard('No pending ASN lines match your search.')
               : filteredPending.map((item) => {
@@ -1085,7 +1087,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
                       </Box>
 
                       {expanded && (
-                        <Box sx={{ ...expandedPanelSx, gap: 1.25 }}>
+                        <Box className="vendx-expand-in" sx={{ ...expandedPanelSx, gap: 1.25 }}>
                           <Box
                             className="tabular-nums"
                             sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 1, fontSize: 11 }}
@@ -1173,7 +1175,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
               ))}
             </Box>
           </Stack>
-          <Box className="thin-scrollbar" sx={mobileListScrollSx}>
+          <Box className="thin-scrollbar vendx-stagger" sx={mobileListScrollSx}>
             {filteredDs.length === 0
               ? emptyCard(`No ${dsFilter.toLowerCase()} delivery schedules found.`)
               : filteredDs.map((ds) => {
@@ -1223,7 +1225,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
                       </Box>
 
                       {expanded && (
-                        <Box sx={{ ...expandedPanelSx, gap: 1.25 }}>
+                        <Box className="vendx-expand-in" sx={{ ...expandedPanelSx, gap: 1.25 }}>
                           <Typography className="tabular-nums" sx={{ fontSize: 11, color: 'text.secondary' }}>
                             {ds.poNumber} · {ds.plant} · Due {ds.dueDate}
                           </Typography>
@@ -1320,7 +1322,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
               ))}
             </HorizontalStrip>
           </Stack>
-          <Box className="thin-scrollbar" sx={mobileListScrollSx}>
+          <Box className="thin-scrollbar vendx-stagger" sx={mobileListScrollSx}>
             {filteredAsn.length === 0
               ? emptyCard(`No ASNs in "${asnFilter}" stage.`)
               : filteredAsn.map((asn) => {
@@ -1376,7 +1378,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
                       </Box>
 
                       {expanded && (
-                        <Box sx={{ ...expandedPanelSx, fontSize: 11, color: 'text.secondary' }} className="tabular-nums">
+                        <Box sx={{ ...expandedPanelSx, fontSize: 11, color: 'text.secondary' }} className="tabular-nums vendx-expand-in">
                           <Box sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             Invoice: {asn.invoiceNo} · Dispatched {asn.dispatchDate}
                           </Box>
@@ -1465,7 +1467,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
             </Button>
           </Stack>
 
-          <Box className="thin-scrollbar" sx={mobileListScrollSx}>
+          <Box className="thin-scrollbar vendx-stagger" sx={mobileListScrollSx}>
             {list.length === 0 ? (
               <Paper
                 elevation={0}
@@ -1520,7 +1522,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
                     </Box>
                     {expanded && (
                       <Box
-                        className="tabular-nums"
+                        className="tabular-nums vendx-expand-in"
                         sx={{ ...expandedPanelSx, fontSize: 11, color: 'text.secondary', gap: 0.5 }}
                       >
                         <Box>ASN: {ins.asnNumber}</Box>
@@ -1563,7 +1565,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
               New
             </Button>
           </Stack>
-          <Box className="thin-scrollbar" sx={mobileListScrollSx}>
+          <Box className="thin-scrollbar vendx-stagger" sx={mobileListScrollSx}>
             {filteredMsgs.map((m) => {
               const expanded = Boolean(expandedCardIds[m.id]);
               return (
@@ -1608,7 +1610,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
                     </Stack>
                   </Box>
                   {expanded && (
-                    <Box sx={{ ...expandedPanelSx, gap: 1.25 }}>
+                    <Box className="vendx-expand-in" sx={{ ...expandedPanelSx, gap: 1.25 }}>
                       <Typography sx={{ fontSize: 11, color: 'text.disabled' }}>{m.sender}</Typography>
                       <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{m.preview}</Typography>
                       <Button
@@ -2157,7 +2159,13 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
         </Stack>
       </Stack>
 
-      {renderSubScreenBody()}
+      <Box
+        key={activeScreen}
+        className="vendx-screen-tab"
+        sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }}
+      >
+        {renderSubScreenBody()}
+      </Box>
 
       {bentoOpen && (
         <>
@@ -2165,6 +2173,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
             component="button"
             type="button"
             aria-label="Close OTG Bento Menu"
+            className="vendx-backdrop-in"
             onClick={() => setBentoOpen(false)}
             sx={{
               position: 'absolute',
@@ -2178,7 +2187,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
             }}
           />
           <Box
-            className="thin-scrollbar"
+            className="thin-scrollbar vendx-pop-in"
             sx={{
               position: 'absolute',
               bottom: 132,

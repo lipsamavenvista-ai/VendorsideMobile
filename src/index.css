@@ -1,3 +1,6 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
@@ -5,19 +8,21 @@
   color-scheme: light;
 }
 
-html,
-body,
-#root {
-  margin: 0;
-  min-height: 100%;
-}
+@layer base {
+  html,
+  body,
+  #root {
+    margin: 0;
+    min-height: 100%;
+  }
 
-body {
-  font-family: var(--font-sans);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  background: #f8fafc;
-  color: #0f172a;
+  body {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    background: #f8fafc;
+    color: #0f172a;
+  }
 }
 
 h1,
@@ -72,16 +77,216 @@ h4,
 @keyframes fadeIn {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translate3d(0, 6px, 0);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 
 .animate-fade-in {
-  animation: fadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: fadeIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes vendx-screen-forward {
+  from {
+    opacity: 0;
+    transform: translate3d(22px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes vendx-screen-back {
+  from {
+    opacity: 0;
+    transform: translate3d(-22px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes vendx-screen-tab {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes vendx-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes vendx-sheet-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes vendx-dialog-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes vendx-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes vendx-dock-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes vendx-expand-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes vendx-card-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes vendx-bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.vendx-screen-forward {
+  animation: vendx-screen-forward 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.vendx-screen-back {
+  animation: vendx-screen-back 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.vendx-screen-tab {
+  animation: vendx-screen-tab 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.vendx-backdrop-in {
+  animation: vendx-backdrop-in 0.2s ease-out both;
+}
+
+.vendx-sheet-up {
+  animation: vendx-sheet-up 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.vendx-dialog-pop {
+  animation: vendx-dialog-pop 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.vendx-pop-in {
+  animation: vendx-pop-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.vendx-dock-in {
+  animation: vendx-dock-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.vendx-expand-in {
+  animation: vendx-expand-in 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.vendx-bar-grow {
+  transform-origin: left center;
+  animation: vendx-bar-grow 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.vendx-stagger > * {
+  animation: vendx-card-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.vendx-stagger > *:nth-child(1) { animation-delay: 0ms; }
+.vendx-stagger > *:nth-child(2) { animation-delay: 30ms; }
+.vendx-stagger > *:nth-child(3) { animation-delay: 60ms; }
+.vendx-stagger > *:nth-child(4) { animation-delay: 90ms; }
+.vendx-stagger > *:nth-child(5) { animation-delay: 120ms; }
+.vendx-stagger > *:nth-child(6) { animation-delay: 150ms; }
+.vendx-stagger > *:nth-child(7) { animation-delay: 180ms; }
+.vendx-stagger > *:nth-child(8) { animation-delay: 210ms; }
+.vendx-stagger > *:nth-child(n + 9) { animation-delay: 230ms; }
+
+.vendx-press {
+  transition:
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    box-shadow 180ms ease;
+}
+.vendx-press:active:not(:disabled) {
+  transform: scale(0.975);
+}
+
+.vendx-card-interactive {
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms ease,
+    background-color 180ms ease,
+    box-shadow 180ms ease;
+}
+.vendx-card-interactive:active:not(:disabled) {
+  transform: scale(0.988);
 }
 
 @keyframes vendx-spin {
@@ -118,10 +323,23 @@ h4,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .skeleton-shimmer {
-    animation: none;
+  .skeleton-shimmer,
+  .animate-fade-in,
+  .vendx-screen-forward,
+  .vendx-screen-back,
+  .vendx-screen-tab,
+  .vendx-backdrop-in,
+  .vendx-sheet-up,
+  .vendx-dialog-pop,
+  .vendx-pop-in,
+  .vendx-dock-in,
+  .vendx-expand-in,
+  .vendx-bar-grow,
+  .vendx-stagger > * {
+    animation: none !important;
   }
-  .animate-fade-in {
-    animation: none;
+  .vendx-press,
+  .vendx-card-interactive {
+    transition: none !important;
   }
 }
