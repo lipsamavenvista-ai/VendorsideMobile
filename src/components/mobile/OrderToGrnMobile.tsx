@@ -1,5 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Box,
+  Button,
+  IconButton,
+  InputAdornment,
+  Paper,
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material';
+import {
   CalendarClock,
   Camera,
   CheckCircle2,
@@ -10,7 +20,6 @@ import {
   ClipboardCheck,
   FileText,
   FileUp,
-  LayoutGrid,
   MailOpen,
   MessageSquare,
   PackageCheck,
@@ -26,6 +35,21 @@ import {
   XCircle,
 } from 'lucide-react';
 import { HorizontalStrip } from './HorizontalStrip';
+import { useReportOverlayOpen } from './MobileChromeContext';
+import {
+  MOBILE_BORDER,
+  mobileCardActionBtnSx,
+  mobileCardActionRowSx,
+  mobileCardDangerBtnSx,
+  mobileCancelBtnSx,
+  mobileCardSx,
+  mobileDangerBtnSx,
+  mobileFilterTabSx,
+  mobileHairlineTopSx,
+  mobileListScrollSx,
+  mobilePrimaryBtnSx,
+  SHELL_OVERLAY_SX,
+} from './mobileChromeSx';
 import {
   CreateAsnSheet,
   PoInspectionModal,
@@ -49,6 +73,47 @@ import {
   PurchaseOrderRecord,
   VendorMessage,
 } from '../../types/vendx';
+
+const iconSm = { width: 16, height: 16 } as const;
+const iconXs = { width: 14, height: 14 } as const;
+const iconLg = { width: 28, height: 28 } as const;
+
+const cardSx = {
+  ...mobileCardSx,
+} as const;
+
+const expandedPanelSx = {
+  px: 1.75,
+  pb: 1.75,
+  pt: 1.25,
+  ...mobileHairlineTopSx,
+  bgcolor: (theme: { palette: { mode: string } }) =>
+    theme.palette.mode === 'dark' ? 'rgba(30, 41, 59, 0.4)' : 'rgba(248, 250, 252, 0.7)',
+  display: 'flex',
+  flexDirection: 'column' as const,
+  gap: 1,
+  fontSize: 12,
+};
+
+const filterTabSx = mobileFilterTabSx;
+
+const primaryBtnSx = mobilePrimaryBtnSx;
+
+const navIconBtnSx = {
+  width: 32,
+  height: 32,
+  borderRadius: '8px',
+  border: '1px solid',
+  borderColor: MOBILE_BORDER,
+  bgcolor: 'background.paper',
+  color: 'text.primary',
+};
+
+const poStatusColor = (status: string) => {
+  if (status === 'Accepted') return 'success.dark';
+  if (status === 'Rejected') return 'error.dark';
+  return 'warning.dark';
+};
 
 interface OrderToGrnMobileProps {
   activeScreen: MobileScreenId;
@@ -93,15 +158,20 @@ function DonutChart({
 
   let cumulative = 0;
   return (
-    <svg viewBox="0 0 100 100" className="w-24 h-24 shrink-0" aria-label={`Total ${total}`}>
-      <circle
+    <Box
+      component="svg"
+      viewBox="0 0 100 100"
+      aria-label={`Total ${total}`}
+      sx={{ width: 96, height: 96, flexShrink: 0 }}
+    >
+      <Box
+        component="circle"
         cx="50"
         cy="50"
         r={radius}
         fill="none"
-        stroke="currentColor"
-        className="text-slate-100 dark:text-slate-800"
         strokeWidth="12"
+        sx={{ stroke: (theme) => (theme.palette.mode === 'dark' ? '#1e293b' : '#f1f5f9') }}
       />
       {segments.map((seg) => {
         if (seg.value <= 0) return null;
@@ -124,43 +194,67 @@ function DonutChart({
           />
         );
       })}
-      <text
+      <Box
+        component="text"
         x="50"
         y="48"
         textAnchor="middle"
-        className="fill-slate-900 dark:fill-slate-100 text-[16px] font-bold tabular-nums"
+        className="tabular-nums"
+        sx={{
+          fill: (theme) => (theme.palette.mode === 'dark' ? '#f1f5f9' : '#0f172a'),
+          fontSize: 16,
+          fontWeight: 700,
+        }}
       >
         {total}
-      </text>
-      <text
+      </Box>
+      <Box
+        component="text"
         x="50"
         y="61"
         textAnchor="middle"
-        className="fill-slate-500 dark:fill-slate-400 text-[9px] font-medium"
+        sx={{
+          fill: (theme) => (theme.palette.mode === 'dark' ? '#94a3b8' : '#64748b'),
+          fontSize: 9,
+          fontWeight: 500,
+        }}
       >
         Total
-      </text>
-    </svg>
+      </Box>
+    </Box>
   );
 }
 
 function OtgSkeletonCards() {
   return (
-    <div className="flex-1 overflow-y-auto px-4 pt-3.5 pb-28 space-y-3" aria-busy="true">
+    <Box
+      aria-busy="true"
+      sx={{
+        flex: 1,
+        overflowY: 'auto',
+        px: 2,
+        pt: 1.75,
+        pb: 14,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 1.5,
+      }}
+    >
       {[0, 1, 2].map((idx) => (
-        <div
+        <Paper
           key={idx}
-          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-2.5"
+          elevation={0}
+          sx={{ ...cardSx, p: 2, display: 'flex', flexDirection: 'column', gap: 1.25 }}
         >
-          <div className="flex items-center justify-between gap-3">
-            <div className="h-4 w-32 rounded-lg skeleton-shimmer" />
-            <div className="h-3.5 w-16 rounded-lg skeleton-shimmer" />
-          </div>
-          <div className="h-3.5 w-3/4 rounded-lg skeleton-shimmer" />
-          <div className="h-3 w-1/2 rounded-lg skeleton-shimmer" />
-        </div>
+          <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1.5}>
+            <Box className="skeleton-shimmer" sx={{ height: 16, width: 128, borderRadius: '8px' }} />
+            <Box className="skeleton-shimmer" sx={{ height: 14, width: 64, borderRadius: '8px' }} />
+          </Stack>
+          <Box className="skeleton-shimmer" sx={{ height: 14, width: '75%', borderRadius: '8px' }} />
+          <Box className="skeleton-shimmer" sx={{ height: 12, width: '50%', borderRadius: '8px' }} />
+        </Paper>
       ))}
-    </div>
+    </Box>
   );
 }
 
@@ -209,6 +303,10 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
     details: OtgPoInspectionDetail[];
   } | null>(null);
 
+  useReportOverlayOpen(
+    Boolean(confirmAction || asnDraft || raiseInspOpen || composeMsgDraft || poInspModal)
+  );
+
   const [uploadedFiles, setUploadedFiles] = useState<string[]>([
     'Test_Certificate_Batch_441.pdf',
     'Packing_List_INV_1104.pdf',
@@ -242,7 +340,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
         shortLabel: 'Overview',
         label: 'OTG Dashboard',
         subtitle: 'KPI summary',
-        icon: <PackageCheck className="w-4 h-4" strokeWidth={1.9} />,
+        icon: <PackageCheck style={iconSm} strokeWidth={1.9} />,
         enabled: true,
       },
       {
@@ -252,7 +350,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
         count: metrics.poStages.total,
         badgeTone: 'amber',
         subtitle: `${metrics.poStages.pending} pending`,
-        icon: <FileText className="w-4 h-4" strokeWidth={1.9} />,
+        icon: <FileText style={iconSm} strokeWidth={1.9} />,
         enabled: true,
       },
       {
@@ -262,7 +360,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
         count: metrics.pendingAsn,
         badgeTone: 'amber',
         subtitle: `${pendingAsnItems.length} lines`,
-        icon: <FileUp className="w-4 h-4" strokeWidth={1.9} />,
+        icon: <FileUp style={iconSm} strokeWidth={1.9} />,
         enabled: true,
       },
       {
@@ -272,7 +370,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
         count: metrics.dsStages.overdue,
         badgeTone: 'red',
         subtitle: `${metrics.dsStages.overdue} overdue`,
-        icon: <CalendarClock className="w-4 h-4" strokeWidth={1.9} />,
+        icon: <CalendarClock style={iconSm} strokeWidth={1.9} />,
         enabled: true,
       },
       {
@@ -282,7 +380,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
         count: metrics.asnStages.total,
         badgeTone: 'blue',
         subtitle: `${asns.length} active`,
-        icon: <Truck className="w-4 h-4" strokeWidth={1.9} />,
+        icon: <Truck style={iconSm} strokeWidth={1.9} />,
         enabled: true,
       },
       {
@@ -292,7 +390,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
         count: metrics.pendingExternal,
         badgeTone: 'neutral',
         subtitle: 'External QA',
-        icon: <ClipboardCheck className="w-4 h-4" strokeWidth={1.9} />,
+        icon: <ClipboardCheck style={iconSm} strokeWidth={1.9} />,
         enabled: moduleFlags.otgInspection === 'Y',
       },
       {
@@ -302,7 +400,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
         count: metrics.pendingInternalInspection,
         badgeTone: 'neutral',
         subtitle: 'Internal QA',
-        icon: <ClipboardCheck className="w-4 h-4" strokeWidth={1.9} />,
+        icon: <ClipboardCheck style={iconSm} strokeWidth={1.9} />,
         enabled: moduleFlags.otgInspection === 'Y',
       },
       {
@@ -312,7 +410,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
         count: inspections.filter((i) => i.type === 'Internal & Joint').length,
         badgeTone: 'neutral',
         subtitle: 'Joint QA log',
-        icon: <ShieldCheck className="w-4 h-4" strokeWidth={1.9} />,
+        icon: <ShieldCheck style={iconSm} strokeWidth={1.9} />,
         enabled: moduleFlags.otgInspection === 'Y',
       },
       {
@@ -322,7 +420,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
         count: unreadMsgCount > 0 ? unreadMsgCount : messages.length,
         badgeTone: unreadMsgCount > 0 ? 'blue' : 'neutral',
         subtitle: `${unreadMsgCount} unread`,
-        icon: <MessageSquare className="w-4 h-4" strokeWidth={1.9} />,
+        icon: <MessageSquare style={iconSm} strokeWidth={1.9} />,
         enabled: true,
       },
       {
@@ -332,7 +430,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
         count: uploadedFiles.length,
         badgeTone: 'neutral',
         subtitle: 'Docs & MTC',
-        icon: <Upload className="w-4 h-4" strokeWidth={1.9} />,
+        icon: <Upload style={iconSm} strokeWidth={1.9} />,
         enabled: true,
       },
     ];
@@ -410,26 +508,45 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
   };
 
   const renderSearchBar = (placeholder: string) => (
-    <div className="relative">
-      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-      <input
-        type="text"
-        value={listSearch}
-        onChange={(e) => setListSearch(e.target.value)}
-        placeholder={placeholder}
-        className="w-full h-10 pl-8 pr-8 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-600/30"
-      />
-      {listSearch && (
-        <button
-          type="button"
-          onClick={() => setListSearch('')}
-          aria-label="Clear search"
-          className="absolute right-1 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center text-slate-400"
-        >
-          <X className="w-3.5 h-3.5" />
-        </button>
-      )}
-    </div>
+    <TextField
+      fullWidth
+      value={listSearch}
+      onChange={(e) => setListSearch(e.target.value)}
+      placeholder={placeholder}
+      slotProps={{
+        input: {
+          startAdornment: (
+            <InputAdornment position="start">
+              <Search style={{ ...iconXs, color: '#94a3b8' }} />
+            </InputAdornment>
+          ),
+          endAdornment: listSearch ? (
+            <InputAdornment position="end">
+              <IconButton
+                size="small"
+                aria-label="Clear search"
+                onClick={() => setListSearch('')}
+                sx={{ color: 'text.secondary' }}
+              >
+                <X style={iconXs} />
+              </IconButton>
+            </InputAdornment>
+          ) : undefined,
+          sx: {
+            height: 40,
+            borderRadius: '12px',
+            fontSize: 12,
+            bgcolor: (theme) => (theme.palette.mode === 'dark' ? '#1e293b' : '#f8fafc'),
+          },
+        },
+      }}
+    />
+  );
+
+  const emptyCard = (message: string) => (
+    <Paper elevation={0} sx={{ ...cardSx, p: 3, textAlign: 'center' }}>
+      <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{message}</Typography>
+    </Paper>
   );
 
   const renderSubScreenBody = () => {
@@ -437,138 +554,187 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
       return <OtgSkeletonCards />;
     }
 
-    // 1. PO Detail Screen
     if (activeScreen === 'otg-po-detail' && selectedPo) {
       return (
-        <div className="flex-1 overflow-y-auto px-4 pt-4 pb-28 space-y-3.5 thin-scrollbar">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <div className="text-xs text-slate-500 dark:text-slate-400">
+        <Box
+          className="thin-scrollbar"
+          sx={{
+            flex: 1,
+            overflowY: 'auto',
+            px: 2,
+            pt: 2,
+            pb: 14,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 1.75,
+            position: 'relative',
+          }}
+        >
+          <Paper elevation={0} sx={{ ...cardSx, p: 2, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+            <Stack direction="row" alignItems="flex-start" justifyContent="space-between" spacing={1}>
+              <Box>
+                <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
                   {selectedPo.plantName} ({selectedPo.plantCode})
-                </div>
-                <h2 className="text-lg font-bold tracking-tight tabular-nums mt-0.5">
+                </Typography>
+                <Typography className="tabular-nums" sx={{ fontSize: 18, fontWeight: 700, letterSpacing: '-0.02em', mt: 0.25 }}>
                   {selectedPo.poNumber}
-                </h2>
-              </div>
-              <span
-                className={`text-xs font-semibold ${
-                  selectedPo.status === 'Accepted'
-                    ? 'text-emerald-700 dark:text-emerald-400'
-                    : selectedPo.status === 'Rejected'
-                    ? 'text-red-700 dark:text-red-400'
-                    : 'text-amber-700 dark:text-amber-400'
-                }`}
-              >
+                </Typography>
+              </Box>
+              <Typography sx={{ fontSize: 12, fontWeight: 600, color: poStatusColor(selectedPo.status) }}>
                 {selectedPo.status}
-              </span>
-            </div>
+              </Typography>
+            </Stack>
 
-            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 gap-3 text-xs">
-              <div>
-                <div className="text-slate-500 dark:text-slate-400">Order Value</div>
-                <div className="text-sm font-bold tabular-nums mt-0.5">{selectedPo.totalValue}</div>
-              </div>
-              <div>
-                <div className="text-slate-500 dark:text-slate-400">Delivery Due</div>
-                <div className="text-sm font-semibold tabular-nums mt-0.5">
+            <Box
+              sx={{
+                pt: 1.5,
+                borderTop: 1,
+                borderColor: MOBILE_BORDER,
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: 1.5,
+                fontSize: 12,
+              }}
+            >
+              <Box>
+                <Typography sx={{ color: 'text.secondary', fontSize: 12 }}>Order Value</Typography>
+                <Typography className="tabular-nums" sx={{ fontSize: 14, fontWeight: 700, mt: 0.25 }}>
+                  {selectedPo.totalValue}
+                </Typography>
+              </Box>
+              <Box>
+                <Typography sx={{ color: 'text.secondary', fontSize: 12 }}>Delivery Due</Typography>
+                <Typography className="tabular-nums" sx={{ fontSize: 14, fontWeight: 600, mt: 0.25 }}>
                   {selectedPo.deliveryDueDate}
-                </div>
-              </div>
-              <div>
-                <div className="text-slate-500 dark:text-slate-400">PO Date</div>
-                <div className="font-medium tabular-nums mt-0.5">{selectedPo.poDate}</div>
-              </div>
-              <div>
-                <div className="text-slate-500 dark:text-slate-400">Incoterms</div>
-                <div className="font-medium mt-0.5">{selectedPo.incoterms}</div>
-              </div>
+                </Typography>
+              </Box>
+              <Box>
+                <Typography sx={{ color: 'text.secondary', fontSize: 12 }}>PO Date</Typography>
+                <Typography className="tabular-nums" sx={{ fontWeight: 500, mt: 0.25, fontSize: 12 }}>
+                  {selectedPo.poDate}
+                </Typography>
+              </Box>
+              <Box>
+                <Typography sx={{ color: 'text.secondary', fontSize: 12 }}>Incoterms</Typography>
+                <Typography sx={{ fontWeight: 500, mt: 0.25, fontSize: 12 }}>{selectedPo.incoterms}</Typography>
+              </Box>
               {selectedPo.salesOrderNo && (
-                <div className="col-span-2">
-                  <div className="text-slate-500 dark:text-slate-400">Vendor Sales Order No.</div>
-                  <div className="font-semibold tabular-nums mt-0.5">{selectedPo.salesOrderNo}</div>
-                </div>
+                <Box sx={{ gridColumn: '1 / -1' }}>
+                  <Typography sx={{ color: 'text.secondary', fontSize: 12 }}>Vendor Sales Order No.</Typography>
+                  <Typography className="tabular-nums" sx={{ fontWeight: 600, mt: 0.25, fontSize: 12 }}>
+                    {selectedPo.salesOrderNo}
+                  </Typography>
+                </Box>
               )}
               {selectedPo.acceptanceRemarks && (
-                <div className="col-span-2">
-                  <div className="text-slate-500 dark:text-slate-400">Vendor Remarks</div>
-                  <div className="font-medium mt-0.5">{selectedPo.acceptanceRemarks}</div>
-                </div>
+                <Box sx={{ gridColumn: '1 / -1' }}>
+                  <Typography sx={{ color: 'text.secondary', fontSize: 12 }}>Vendor Remarks</Typography>
+                  <Typography sx={{ fontWeight: 500, mt: 0.25, fontSize: 12 }}>
+                    {selectedPo.acceptanceRemarks}
+                  </Typography>
+                </Box>
               )}
-            </div>
-          </div>
+            </Box>
+          </Paper>
 
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+          <Paper elevation={0} sx={{ ...cardSx, p: 2, display: 'flex', flexDirection: 'column', gap: 1.25 }}>
+            <Stack direction="row" alignItems="center" justifyContent="space-between">
+              <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary' }}>
                 PO Line Items ({selectedPo.lineItems?.length ?? selectedPo.lineCount})
-              </div>
+              </Typography>
               {moduleFlags.otgInspection === 'Y' && (
-                <button
+                <Button
                   type="button"
                   onClick={() => handleOpenPoInspection(selectedPo)}
-                  className="text-xs font-semibold text-blue-700 dark:text-blue-400"
+                  sx={{ fontSize: 12, fontWeight: 600, color: 'primary.dark', textTransform: 'none', minWidth: 0, p: 0 }}
                 >
                   Inspection Details
-                </button>
+                </Button>
               )}
-            </div>
-            <div className="text-sm font-medium">{selectedPo.itemSummary}</div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">
+            </Stack>
+            <Typography sx={{ fontSize: 14, fontWeight: 500 }}>{selectedPo.itemSummary}</Typography>
+            <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
               Buyer Contact: {selectedPo.buyerContact}
               {selectedPo.vendorCode ? ` · Vendor ${selectedPo.vendorCode}` : ''}
-            </div>
+            </Typography>
 
             {(selectedPo.lineItems ?? []).length > 0 && (
-              <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+              <Stack spacing={1} sx={{ pt: 1, borderTop: 1, borderColor: MOBILE_BORDER }}>
                 {selectedPo.lineItems!.map((li) => (
-                  <div
+                  <Box
                     key={li.lineItemId}
-                    className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 space-y-1 text-xs"
+                    sx={{
+                      p: 1.25,
+                      borderRadius: '12px',
+                      bgcolor: (theme) =>
+                        theme.palette.mode === 'dark' ? 'rgba(30, 41, 59, 0.6)' : '#f8fafc',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 0.5,
+                      fontSize: 12,
+                    }}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold truncate">
+                    <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
+                      <Typography noWrap sx={{ fontWeight: 600, fontSize: 12 }}>
                         #{li.itemNo} · {li.materialName}
-                      </span>
-                      <span className="font-bold tabular-nums shrink-0">
+                      </Typography>
+                      <Typography className="tabular-nums" sx={{ fontWeight: 700, fontSize: 12, flexShrink: 0 }}>
                         {li.qty} {li.uom}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                      </Typography>
+                    </Stack>
+                    <Stack
+                      direction="row"
+                      alignItems="center"
+                      justifyContent="space-between"
+                      className="tabular-nums"
+                      sx={{ fontSize: 11, color: 'text.secondary' }}
+                    >
                       <span>
                         {li.materialCode} · Pending {li.pendingQty} {li.uom}
                       </span>
                       <span>{li.unitPrice}</span>
-                    </div>
-                  </div>
+                    </Stack>
+                  </Box>
                 ))}
-              </div>
+              </Stack>
             )}
-          </div>
+          </Paper>
 
           {selectedPo.status === 'Pending' && (
-            <div className="grid grid-cols-2 gap-2.5 pt-1">
-              <button
+            <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.25, pt: 0.5 }}>
+              <Button
                 type="button"
                 onClick={() => openPoConfirm(selectedPo, 'Rejected')}
-                className="min-h-[48px] rounded-xl border border-red-200 dark:border-red-900/60 bg-white dark:bg-slate-900 text-red-700 dark:text-red-400 text-xs font-semibold flex items-center justify-center gap-1.5"
+                sx={{
+                  minHeight: 48,
+                  borderRadius: '12px',
+                  border: 1,
+                  borderColor: (theme) =>
+                    theme.palette.mode === 'dark' ? 'rgba(127, 29, 29, 0.6)' : '#fecaca',
+                  bgcolor: 'background.paper',
+                  color: 'error.dark',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  textTransform: 'none',
+                  gap: 0.75,
+                }}
               >
-                <XCircle className="w-4 h-4" />
+                <XCircle style={iconSm} />
                 Reject PO
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 onClick={() => openPoConfirm(selectedPo, 'Accepted')}
-                className="min-h-[48px] rounded-xl bg-blue-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5"
+                sx={{ ...primaryBtnSx, minHeight: 48 }}
               >
-                <CheckCircle2 className="w-4 h-4" />
+                <CheckCircle2 style={iconSm} />
                 Accept PO
-              </button>
-            </div>
+              </Button>
+            </Box>
           )}
 
           {selectedPo.status === 'Accepted' && (
-            <button
+            <Button
               type="button"
               onClick={() => {
                 const firstLi = selectedPo.lineItems?.[0];
@@ -587,33 +753,58 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
                   purchaseGroupData: selectedPo.purchaseGroup,
                 });
               }}
-              className="w-full min-h-[48px] rounded-xl bg-blue-700 text-white text-xs font-semibold flex items-center justify-center gap-2"
+              sx={{ ...primaryBtnSx, width: '100%', minHeight: 48 }}
             >
-              <Truck className="w-4 h-4" />
+              <Truck style={iconSm} />
               {moduleFlags.invoiceRegister === 'Y' ? 'Create Invoice + ASN' : 'Create ASN'}
-            </button>
+            </Button>
           )}
 
           {confirmAction && (
-            <div className="absolute inset-0 z-50 bg-slate-950/55 flex items-center justify-center p-4">
-              <div className="w-full max-w-[340px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3 shadow-xl">
-                <h3 className="text-base font-bold">
+            <Box
+              sx={{
+                ...SHELL_OVERLAY_SX,
+                alignItems: 'center',
+                justifyContent: 'center',
+                bgcolor: 'rgba(2, 6, 23, 0.55)',
+                p: 2,
+              }}
+            >
+              <Paper
+                elevation={8}
+                sx={{
+                  width: '100%',
+                  maxWidth: 340,
+                  ...cardSx,
+                  p: 2,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 1.5,
+                }}
+              >
+                <Typography sx={{ fontSize: 16, fontWeight: 700 }}>
                   {confirmAction.target === 'Accepted'
                     ? 'Accept Purchase Order'
                     : 'Reject Purchase Order'}
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed tabular-nums">
+                </Typography>
+                <Typography className="tabular-nums" sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.6 }}>
                   {confirmAction.po.poNumber} · Provide justification (required, max 200 characters).
-                </p>
+                </Typography>
 
-                <label className="block space-y-1">
-                  <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                    <span>Justification *</span>
-                    <span className="tabular-nums text-slate-400">{poActionBody.length}/200</span>
-                  </div>
-                  <textarea
+                <Stack spacing={0.5} component="label">
+                  <Stack direction="row" alignItems="center" justifyContent="space-between">
+                    <Typography sx={{ fontSize: 11, fontWeight: 600, color: 'text.secondary' }}>
+                      Justification *
+                    </Typography>
+                    <Typography className="tabular-nums" sx={{ fontSize: 11, color: 'text.disabled' }}>
+                      {poActionBody.length}/200
+                    </Typography>
+                  </Stack>
+                  <TextField
+                    fullWidth
+                    multiline
                     rows={3}
-                    maxLength={200}
+                    inputProps={{ maxLength: 200 }}
                     value={poActionBody}
                     onChange={(e) => setPoActionBody(e.target.value)}
                     placeholder={
@@ -621,40 +812,66 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
                         ? 'Confirmed delivery timeline and price...'
                         : 'Reason for rejecting PO...'
                     }
-                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"
+                    sx={{
+                      '& .MuiOutlinedInput-root': {
+                        borderRadius: '12px',
+                        bgcolor: (theme) => (theme.palette.mode === 'dark' ? '#1e293b' : '#f8fafc'),
+                        fontSize: 12,
+                      },
+                    }}
                   />
-                </label>
+                </Stack>
 
                 {confirmAction.target === 'Accepted' && (
-                  <label className="block space-y-1">
-                    <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                  <Stack spacing={0.5} component="label">
+                    <Typography sx={{ fontSize: 11, fontWeight: 600, color: 'text.secondary' }}>
                       Sales Order No. (Optional)
-                    </span>
-                    <input
-                      type="text"
+                    </Typography>
+                    <TextField
+                      fullWidth
                       value={poSalesOrder}
                       onChange={(e) => setPoSalesOrder(e.target.value)}
                       placeholder="e.g., SO-2026-8901"
-                      className="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs tabular-nums"
+                      className="tabular-nums"
+                      slotProps={{
+                        input: {
+                          sx: {
+                            height: 40,
+                            borderRadius: '12px',
+                            fontSize: 12,
+                            bgcolor: (theme) =>
+                              theme.palette.mode === 'dark' ? '#1e293b' : '#f8fafc',
+                          },
+                        },
+                      }}
                     />
-                  </label>
+                  </Stack>
                 )}
 
                 {poActionError && (
-                  <div className="p-2 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-xs">
+                  <Box
+                    sx={{
+                      p: 1,
+                      borderRadius: '12px',
+                      bgcolor: (theme) =>
+                        theme.palette.mode === 'dark' ? 'rgba(69, 10, 10, 0.4)' : '#fef2f2',
+                      color: 'error.dark',
+                      fontSize: 12,
+                    }}
+                  >
                     {poActionError}
-                  </div>
+                  </Box>
                 )}
 
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  <button
+                <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1, pt: 0.5 }}>
+                  <Button
                     type="button"
                     onClick={() => setConfirmAction(null)}
-                    className="min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold"
+                    sx={{ ...mobileCancelBtnSx, minHeight: 44, borderRadius: '12px' }}
                   >
                     Cancel
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
                     onClick={async () => {
                       const trimmed = poActionBody.trim();
@@ -670,21 +887,22 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
                       );
                       setConfirmAction(null);
                     }}
-                    className={`min-h-[44px] rounded-xl text-white text-xs font-semibold ${
-                      confirmAction.target === 'Accepted' ? 'bg-blue-700' : 'bg-red-600'
-                    }`}
+                    sx={
+                      confirmAction.target === 'Accepted'
+                        ? { ...mobilePrimaryBtnSx, minHeight: 44, borderRadius: '12px' }
+                        : { ...mobileDangerBtnSx, minHeight: 44, borderRadius: '12px' }
+                    }
                   >
                     Confirm
-                  </button>
-                </div>
-              </div>
-            </div>
+                  </Button>
+                </Box>
+              </Paper>
+            </Box>
           )}
-        </div>
+        </Box>
       );
     }
 
-    // 2. Purchase Orders List
     if (activeScreen === 'otg-purchase-orders') {
       const q = listSearch.trim().toLowerCase();
       const filteredPos = purchaseOrders
@@ -697,105 +915,105 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
               p.plantName.toLowerCase().includes(q)
         );
       return (
-        <div className="flex-1 flex flex-col min-h-0">
-          <div className="px-4 pt-3 pb-2 border-b border-slate-200 dark:border-slate-800 space-y-2">
+        <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+          <Stack
+            spacing={1}
+            sx={{ px: 2, pt: 1.5, pb: 1, borderBottom: 1, borderColor: MOBILE_BORDER }}
+          >
             {renderSearchBar('Search PO number, plant, or material...')}
             <HorizontalStrip>
               {(['All', 'Pending', 'Accepted', 'Rejected', 'Cancelled'] as const).map((tab) => (
-                <button
+                <Button
                   key={tab}
                   type="button"
                   onClick={() => setPoStageFilter(tab)}
-                  className={`min-h-[38px] px-3 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
-                    poStageFilter === tab
-                      ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900'
-                      : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
-                  }`}
+                  sx={filterTabSx(poStageFilter === tab)}
                 >
                   {tab}
-                </button>
+                </Button>
               ))}
             </HorizontalStrip>
-          </div>
+          </Stack>
 
-          <div className="flex-1 overflow-y-auto px-4 pt-3 pb-28 space-y-3 thin-scrollbar">
-            {filteredPos.length === 0 ? (
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-500">
-                No Purchase Orders match the current filter.
-              </div>
-            ) : (
-              filteredPos.map((po) => {
-                const expanded = Boolean(expandedCardIds[po.id]);
-                return (
-                  <div
-                    key={po.id}
-                    className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => toggleCard(po.id)}
-                      aria-expanded={expanded}
-                      className="w-full text-left p-3.5 space-y-1.5"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-bold tabular-nums">{po.poNumber}</span>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span
-                            className={`text-xs font-semibold ${
-                              po.status === 'Accepted'
-                                ? 'text-emerald-700 dark:text-emerald-400'
-                                : po.status === 'Rejected'
-                                ? 'text-red-700 dark:text-red-400'
-                                : 'text-amber-700 dark:text-amber-400'
-                            }`}
-                          >
-                            {po.status}
-                          </span>
-                          {expanded ? (
-                            <ChevronUp className="w-4 h-4 text-slate-400" />
-                          ) : (
-                            <ChevronDown className="w-4 h-4 text-slate-400" />
-                          )}
-                        </div>
-                      </div>
-                      <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                        <span>Due {po.deliveryDueDate}</span>
-                        <span className="font-semibold text-slate-900 dark:text-slate-100">
-                          {po.totalValue}
-                        </span>
-                      </div>
-                    </button>
-
-                    {expanded && (
-                      <div className="px-3.5 pb-3.5 pt-2.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-2 text-xs">
-                        <div className="text-slate-700 dark:text-slate-200 font-medium">
-                          {po.itemSummary}
-                        </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
-                          {po.plantName} ({po.plantCode}) · PO Date {po.poDate} · {po.incoterms}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onSelectPo(po);
-                            onNavigate('otg-po-detail');
-                          }}
-                          className="w-full min-h-[40px] rounded-xl bg-blue-700 text-white text-xs font-semibold"
+          <Box className="thin-scrollbar" sx={mobileListScrollSx}>
+            {filteredPos.length === 0
+              ? emptyCard('No Purchase Orders match the current filter.')
+              : filteredPos.map((po) => {
+                  const expanded = Boolean(expandedCardIds[po.id]);
+                  return (
+                    <Paper key={po.id} elevation={0} sx={{ ...cardSx, overflow: 'hidden' }}>
+                      <Box
+                        component="button"
+                        type="button"
+                        onClick={() => toggleCard(po.id)}
+                        aria-expanded={expanded}
+                        sx={{
+                          width: '100%',
+                          textAlign: 'left',
+                          p: 1.75,
+                          border: 0,
+                          bgcolor: 'transparent',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 0.75,
+                        }}
+                      >
+                        <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
+                          <Typography className="tabular-nums" sx={{ fontSize: 14, fontWeight: 700 }}>
+                            {po.poNumber}
+                          </Typography>
+                          <Stack direction="row" alignItems="center" spacing={1} sx={{ flexShrink: 0 }}>
+                            <Typography sx={{ fontSize: 12, fontWeight: 600, color: poStatusColor(po.status) }}>
+                              {po.status}
+                            </Typography>
+                            {expanded ? (
+                              <ChevronUp style={{ ...iconSm, color: '#94a3b8' }} />
+                            ) : (
+                              <ChevronDown style={{ ...iconSm, color: '#94a3b8' }} />
+                            )}
+                          </Stack>
+                        </Stack>
+                        <Stack
+                          direction="row"
+                          alignItems="center"
+                          justifyContent="space-between"
+                          className="tabular-nums"
+                          sx={{ fontSize: 12, color: 'text.secondary' }}
                         >
-                          Open PO Details
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
+                          <span>Due {po.deliveryDueDate}</span>
+                          <Typography component="span" sx={{ fontWeight: 600, color: 'text.primary', fontSize: 12 }}>
+                            {po.totalValue}
+                          </Typography>
+                        </Stack>
+                      </Box>
+
+                      {expanded && (
+                        <Box sx={expandedPanelSx}>
+                          <Typography sx={{ fontWeight: 500, color: 'text.primary' }}>{po.itemSummary}</Typography>
+                          <Typography className="tabular-nums" sx={{ fontSize: 11, color: 'text.secondary' }}>
+                            {po.plantName} ({po.plantCode}) · PO Date {po.poDate} · {po.incoterms}
+                          </Typography>
+                          <Button
+                            type="button"
+                            onClick={() => {
+                              onSelectPo(po);
+                              onNavigate('otg-po-detail');
+                            }}
+                            sx={{ ...primaryBtnSx, width: '100%' }}
+                          >
+                            Open PO Details
+                          </Button>
+                        </Box>
+                      )}
+                    </Paper>
+                  );
+                })}
+          </Box>
+        </Box>
       );
     }
 
-    // 2B. Pending ASN / Invoices
     if (activeScreen === 'otg-pending-asn') {
       const q = listSearch.trim().toLowerCase();
       const filteredPending = pendingAsnItems.filter((item) =>
@@ -807,109 +1025,123 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
       );
 
       return (
-        <div className="flex-1 flex flex-col min-h-0">
-          <div className="px-4 pt-3 pb-2.5 border-b border-slate-200 dark:border-slate-800 space-y-1.5">
+        <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+          <Stack spacing={0.75} sx={{ px: 2, pt: 1.5, pb: 1.25, borderBottom: 1, borderColor: MOBILE_BORDER }}>
             {renderSearchBar('Search pending PO, material code, or plant...')}
-            <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 px-0.5 tabular-nums">
+            <Stack
+              direction="row"
+              alignItems="center"
+              justifyContent="space-between"
+              className="tabular-nums"
+              sx={{ fontSize: 11, color: 'text.secondary', px: 0.25 }}
+            >
               <span>{pendingAsnTitle}</span>
               <span>{metrics.pendingAsn} total lines pending</span>
-            </div>
-          </div>
+            </Stack>
+          </Stack>
 
-          <div className="flex-1 overflow-y-auto px-4 pt-3 pb-28 space-y-3 thin-scrollbar">
-            {filteredPending.length === 0 ? (
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-500">
-                No pending ASN lines match your search.
-              </div>
-            ) : (
-              filteredPending.map((item) => {
-                const expanded = Boolean(expandedCardIds[item.id]);
-                return (
-                  <div
-                    key={item.id}
-                    className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => toggleCard(item.id)}
-                      aria-expanded={expanded}
-                      className="w-full text-left p-3.5 space-y-1.5"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-bold tabular-nums">{item.poNumber}</span>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-xs font-semibold text-amber-700 dark:text-amber-400 tabular-nums">
-                            {item.pendingQty} {item.uom} left
-                          </span>
-                          {expanded ? (
-                            <ChevronUp className="w-4 h-4 text-slate-400" />
-                          ) : (
-                            <ChevronDown className="w-4 h-4 text-slate-400" />
-                          )}
-                        </div>
-                      </div>
-                      <div className="text-xs font-medium text-slate-700 dark:text-slate-200 truncate">
-                        {item.materialName}
-                      </div>
-                    </button>
+          <Box className="thin-scrollbar" sx={mobileListScrollSx}>
+            {filteredPending.length === 0
+              ? emptyCard('No pending ASN lines match your search.')
+              : filteredPending.map((item) => {
+                  const expanded = Boolean(expandedCardIds[item.id]);
+                  return (
+                    <Paper key={item.id} elevation={0} sx={{ ...cardSx, overflow: 'hidden' }}>
+                      <Box
+                        component="button"
+                        type="button"
+                        onClick={() => toggleCard(item.id)}
+                        aria-expanded={expanded}
+                        sx={{
+                          width: '100%',
+                          textAlign: 'left',
+                          p: 1.75,
+                          border: 0,
+                          bgcolor: 'transparent',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 0.75,
+                        }}
+                      >
+                        <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
+                          <Typography className="tabular-nums" sx={{ fontSize: 14, fontWeight: 700 }}>
+                            {item.poNumber}
+                          </Typography>
+                          <Stack direction="row" alignItems="center" spacing={1} sx={{ flexShrink: 0 }}>
+                            <Typography className="tabular-nums" sx={{ fontSize: 12, fontWeight: 600, color: 'warning.dark' }}>
+                              {item.pendingQty} {item.uom} left
+                            </Typography>
+                            {expanded ? (
+                              <ChevronUp style={{ ...iconSm, color: '#94a3b8' }} />
+                            ) : (
+                              <ChevronDown style={{ ...iconSm, color: '#94a3b8' }} />
+                            )}
+                          </Stack>
+                        </Stack>
+                        <Typography noWrap sx={{ fontSize: 12, fontWeight: 500 }}>
+                          {item.materialName}
+                        </Typography>
+                      </Box>
 
-                    {expanded && (
-                      <div className="px-3.5 pb-3.5 pt-2.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-2.5 text-xs">
-                        <div className="grid grid-cols-3 gap-2 text-[11px] tabular-nums">
-                          <div>
-                            <div className="text-slate-400">PO Qty</div>
-                            <div className="font-semibold">
-                              {item.poQty} {item.uom}
-                            </div>
-                          </div>
-                          <div>
-                            <div className="text-slate-400">ASN Qty</div>
-                            <div className="font-semibold">
-                              {item.asnQty} {item.uom}
-                            </div>
-                          </div>
-                          <div>
-                            <div className="text-slate-400">Pending</div>
-                            <div className="font-bold text-amber-700 dark:text-amber-400">
-                              {item.pendingQty} {item.uom}
-                            </div>
-                          </div>
-                        </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
-                          {item.materialCode} · {item.plant} · PO {item.poDate}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setAsnDraft({
-                              poId: item.poId,
-                              poNumber: item.poNumber,
-                              lineItemId: item.lineItemId,
-                              materialCode: item.materialCode,
-                              materialName: item.materialName,
-                              dispatchQty: item.pendingQty,
-                              maxQty: item.pendingQty,
-                              uom: item.uom,
-                              companyId: item.companyId,
-                              companyCode: item.companyCode,
-                            })
-                          }
-                          className="w-full min-h-[42px] rounded-xl bg-blue-700 text-white text-xs font-semibold"
-                        >
-                          {moduleFlags.invoiceRegister === 'Y' ? 'Create Invoice + ASN' : 'Create ASN'}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
+                      {expanded && (
+                        <Box sx={{ ...expandedPanelSx, gap: 1.25 }}>
+                          <Box
+                            className="tabular-nums"
+                            sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 1, fontSize: 11 }}
+                          >
+                            <Box>
+                              <Typography sx={{ color: 'text.disabled', fontSize: 11 }}>PO Qty</Typography>
+                              <Typography sx={{ fontWeight: 600, fontSize: 11 }}>
+                                {item.poQty} {item.uom}
+                              </Typography>
+                            </Box>
+                            <Box>
+                              <Typography sx={{ color: 'text.disabled', fontSize: 11 }}>ASN Qty</Typography>
+                              <Typography sx={{ fontWeight: 600, fontSize: 11 }}>
+                                {item.asnQty} {item.uom}
+                              </Typography>
+                            </Box>
+                            <Box>
+                              <Typography sx={{ color: 'text.disabled', fontSize: 11 }}>Pending</Typography>
+                              <Typography sx={{ fontWeight: 700, fontSize: 11, color: 'warning.dark' }}>
+                                {item.pendingQty} {item.uom}
+                              </Typography>
+                            </Box>
+                          </Box>
+                          <Typography className="tabular-nums" sx={{ fontSize: 11, color: 'text.secondary' }}>
+                            {item.materialCode} · {item.plant} · PO {item.poDate}
+                          </Typography>
+                          <Button
+                            type="button"
+                            onClick={() =>
+                              setAsnDraft({
+                                poId: item.poId,
+                                poNumber: item.poNumber,
+                                lineItemId: item.lineItemId,
+                                materialCode: item.materialCode,
+                                materialName: item.materialName,
+                                dispatchQty: item.pendingQty,
+                                maxQty: item.pendingQty,
+                                uom: item.uom,
+                                companyId: item.companyId,
+                                companyCode: item.companyCode,
+                              })
+                            }
+                            sx={{ ...primaryBtnSx, width: '100%', minHeight: 42 }}
+                          >
+                            {moduleFlags.invoiceRegister === 'Y' ? 'Create Invoice + ASN' : 'Create ASN'}
+                          </Button>
+                        </Box>
+                      )}
+                    </Paper>
+                  );
+                })}
+          </Box>
+        </Box>
       );
     }
 
-    // 3. Delivery Schedules
     if (activeScreen === 'otg-delivery-schedules') {
       const q = listSearch.trim().toLowerCase();
       const filteredDs = deliverySchedules
@@ -922,118 +1154,136 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
               d.materialName.toLowerCase().includes(q)
         );
       return (
-        <div className="flex-1 flex flex-col min-h-0">
-          <div className="px-4 pt-3 pb-2.5 border-b border-slate-200 dark:border-slate-800 space-y-2">
+        <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+          <Stack spacing={1} sx={{ px: 2, pt: 1.5, pb: 1.25, borderBottom: 1, borderColor: MOBILE_BORDER }}>
             {renderSearchBar('Search schedule, PO, or material...')}
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <Box
+              className="no-scrollbar"
+              sx={{ display: 'flex', alignItems: 'center', gap: 0.75, overflowX: 'auto' }}
+            >
               {(['Overdue', 'Today', 'Future', 'All'] as const).map((tab) => (
-                <button
+                <Button
                   key={tab}
                   type="button"
                   onClick={() => setDsFilter(tab)}
-                  className={`min-h-[38px] px-3 rounded-xl text-xs font-semibold whitespace-nowrap ${
-                    dsFilter === tab
-                      ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900'
-                      : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800'
-                  }`}
+                  sx={filterTabSx(dsFilter === tab)}
                 >
                   {tab}
-                </button>
+                </Button>
               ))}
-            </div>
-          </div>
-          <div className="flex-1 overflow-y-auto px-4 pt-3 pb-28 space-y-3 thin-scrollbar">
-            {filteredDs.length === 0 ? (
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-500">
-                No {dsFilter.toLowerCase()} delivery schedules found.
-              </div>
-            ) : (
-              filteredDs.map((ds) => {
-                const expanded = Boolean(expandedCardIds[ds.id]);
-                return (
-                  <div
-                    key={ds.id}
-                    className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => toggleCard(ds.id)}
-                      aria-expanded={expanded}
-                      className="w-full text-left p-3.5 space-y-1.5"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-bold tabular-nums">{ds.scheduleNo}</span>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-xs font-semibold text-red-600 dark:text-red-400">
-                            {ds.status}
-                          </span>
-                          {expanded ? (
-                            <ChevronUp className="w-4 h-4 text-slate-400" />
-                          ) : (
-                            <ChevronDown className="w-4 h-4 text-slate-400" />
+            </Box>
+          </Stack>
+          <Box className="thin-scrollbar" sx={mobileListScrollSx}>
+            {filteredDs.length === 0
+              ? emptyCard(`No ${dsFilter.toLowerCase()} delivery schedules found.`)
+              : filteredDs.map((ds) => {
+                  const expanded = Boolean(expandedCardIds[ds.id]);
+                  return (
+                    <Paper key={ds.id} elevation={0} sx={{ ...cardSx, overflow: 'hidden' }}>
+                      <Box
+                        component="button"
+                        type="button"
+                        onClick={() => toggleCard(ds.id)}
+                        aria-expanded={expanded}
+                        sx={{
+                          width: '100%',
+                          textAlign: 'left',
+                          p: 1.75,
+                          border: 0,
+                          bgcolor: 'transparent',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 0.75,
+                        }}
+                      >
+                        <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
+                          <Typography className="tabular-nums" sx={{ fontSize: 14, fontWeight: 700 }}>
+                            {ds.scheduleNo}
+                          </Typography>
+                          <Stack direction="row" alignItems="center" spacing={1} sx={{ flexShrink: 0 }}>
+                            <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'error.main' }}>
+                              {ds.status}
+                            </Typography>
+                            {expanded ? (
+                              <ChevronUp style={{ ...iconSm, color: '#94a3b8' }} />
+                            ) : (
+                              <ChevronDown style={{ ...iconSm, color: '#94a3b8' }} />
+                            )}
+                          </Stack>
+                        </Stack>
+                        <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1} sx={{ fontSize: 12 }}>
+                          <Typography noWrap sx={{ fontWeight: 500, fontSize: 12 }}>
+                            {ds.materialName}
+                          </Typography>
+                          <Typography className="tabular-nums" sx={{ fontWeight: 600, flexShrink: 0, fontSize: 12 }}>
+                            {ds.pendingQty}/{ds.scheduledQty} {ds.uom}
+                          </Typography>
+                        </Stack>
+                      </Box>
+
+                      {expanded && (
+                        <Box sx={{ ...expandedPanelSx, gap: 1.25 }}>
+                          <Typography className="tabular-nums" sx={{ fontSize: 11, color: 'text.secondary' }}>
+                            {ds.poNumber} · {ds.plant} · Due {ds.dueDate}
+                          </Typography>
+
+                          {(ds.schedules ?? []).length > 0 && (
+                            <Stack spacing={0.5}>
+                              {ds.schedules!.map((line) => (
+                                <Stack
+                                  key={line.id}
+                                  direction="row"
+                                  alignItems="center"
+                                  justifyContent="space-between"
+                                  className="tabular-nums"
+                                  sx={{
+                                    fontSize: 11,
+                                    px: 1.25,
+                                    py: 0.75,
+                                    borderRadius: '8px',
+                                    bgcolor: 'background.paper',
+                                    border: 1,
+                                    borderColor: MOBILE_BORDER,
+                                  }}
+                                >
+                                  <span>{line.scheduleDate}</span>
+                                  <span>
+                                    {line.dispatchedQty}/{line.qty} {ds.uom} · {line.status}
+                                  </span>
+                                </Stack>
+                              ))}
+                            </Stack>
                           )}
-                        </div>
-                      </div>
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-medium truncate">{ds.materialName}</span>
-                        <span className="font-semibold tabular-nums shrink-0 text-slate-700 dark:text-slate-200">
-                          {ds.pendingQty}/{ds.scheduledQty} {ds.uom}
-                        </span>
-                      </div>
-                    </button>
 
-                    {expanded && (
-                      <div className="px-3.5 pb-3.5 pt-2.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-2.5">
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
-                          {ds.poNumber} · {ds.plant} · Due {ds.dueDate}
-                        </div>
-
-                        {(ds.schedules ?? []).length > 0 && (
-                          <div className="space-y-1">
-                            {ds.schedules!.map((line) => (
-                              <div
-                                key={line.id}
-                                className="flex items-center justify-between text-[11px] px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 tabular-nums"
-                              >
-                                <span>{line.scheduleDate}</span>
-                                <span>
-                                  {line.dispatchedQty}/{line.qty} {ds.uom} · {line.status}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setAsnDraft({
-                              poId: ds.poNumber,
-                              poNumber: ds.poNumber,
-                              lineItemId: ds.lineItemId ?? 'li-10',
-                              materialCode: ds.materialCode,
-                              materialName: ds.materialName,
-                              dispatchQty: ds.pendingQty,
-                              maxQty: ds.pendingQty,
-                              uom: ds.uom,
-                            })
-                          }
-                          className="w-full min-h-[40px] rounded-xl bg-blue-700 text-white text-xs font-semibold"
-                        >
-                          {moduleFlags.invoiceRegister === 'Y' ? 'Create Invoice + ASN' : 'Create ASN'}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
+                          <Button
+                            type="button"
+                            onClick={() =>
+                              setAsnDraft({
+                                poId: ds.poNumber,
+                                poNumber: ds.poNumber,
+                                lineItemId: ds.lineItemId ?? 'li-10',
+                                materialCode: ds.materialCode,
+                                materialName: ds.materialName,
+                                dispatchQty: ds.pendingQty,
+                                maxQty: ds.pendingQty,
+                                uom: ds.uom,
+                              })
+                            }
+                            sx={{ ...primaryBtnSx, width: '100%' }}
+                          >
+                            {moduleFlags.invoiceRegister === 'Y' ? 'Create Invoice + ASN' : 'Create ASN'}
+                          </Button>
+                        </Box>
+                      )}
+                    </Paper>
+                  );
+                })}
+          </Box>
+        </Box>
       );
     }
 
-    // 4. ASN Management
     if (activeScreen === 'otg-asn') {
       const q = listSearch.trim().toLowerCase();
       const stageTabs = [
@@ -1053,120 +1303,129 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
               a.invoiceNo.toLowerCase().includes(q)
         );
       return (
-        <div className="flex-1 flex flex-col min-h-0">
-          <div className="px-4 pt-3 pb-2 border-b border-slate-200 dark:border-slate-800 space-y-2">
-            <div className="flex items-center gap-2">
-              <div className="flex-1">{renderSearchBar('Search ASN, PO, or invoice...')}</div>
-              <button
-                type="button"
-                onClick={() => setAsnDraft({})}
-                className="min-h-[40px] px-3 rounded-xl bg-blue-700 text-white text-xs font-semibold flex items-center gap-1 shrink-0"
-              >
-                <Plus className="w-3.5 h-3.5" />
+        <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+          <Stack spacing={1} sx={{ px: 2, pt: 1.5, pb: 1, borderBottom: 1, borderColor: MOBILE_BORDER }}>
+            <Stack direction="row" alignItems="center" spacing={1}>
+              <Box sx={{ flex: 1 }}>{renderSearchBar('Search ASN, PO, or invoice...')}</Box>
+              <Button type="button" onClick={() => setAsnDraft({})} sx={{ ...primaryBtnSx, flexShrink: 0, px: 1.5 }}>
+                <Plus style={iconXs} />
                 ASN
-              </button>
-            </div>
+              </Button>
+            </Stack>
             <HorizontalStrip>
               {stageTabs.map((st) => (
-                <button
-                  key={st}
-                  type="button"
-                  onClick={() => setAsnFilter(st)}
-                  className={`min-h-[38px] px-3 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 ${
-                    asnFilter === st
-                      ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900'
-                      : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800'
-                  }`}
-                >
+                <Button key={st} type="button" onClick={() => setAsnFilter(st)} sx={filterTabSx(asnFilter === st)}>
                   {st}
-                </button>
+                </Button>
               ))}
             </HorizontalStrip>
-          </div>
-          <div className="flex-1 overflow-y-auto px-4 pt-3 pb-28 space-y-3 thin-scrollbar">
-            {filteredAsn.length === 0 ? (
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-500">
-                No ASNs in "{asnFilter}" stage.
-              </div>
-            ) : (
-              filteredAsn.map((asn) => {
-                const expanded = Boolean(expandedCardIds[asn.id]);
-                return (
-                  <div
-                    key={asn.id}
-                    className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => toggleCard(asn.id)}
-                      aria-expanded={expanded}
-                      className="w-full text-left p-3.5 space-y-1.5"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-bold tabular-nums">{asn.asnNumber}</span>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-xs font-semibold text-blue-700 dark:text-blue-400">
-                            {asn.status}
-                          </span>
-                          {expanded ? (
-                            <ChevronUp className="w-4 h-4 text-slate-400" />
-                          ) : (
-                            <ChevronDown className="w-4 h-4 text-slate-400" />
-                          )}
-                        </div>
-                      </div>
-                      <div className="flex items-center justify-between text-xs tabular-nums">
-                        <span className="text-slate-500 dark:text-slate-400">{asn.poNumber}</span>
-                        <span className="font-semibold text-slate-800 dark:text-slate-200">
-                          {asn.qtyDispatched} {asn.uom}
-                        </span>
-                      </div>
-                    </button>
-
-                    {expanded && (
-                      <div className="px-3.5 pb-3.5 pt-2.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-2 text-[11px] text-slate-600 dark:text-slate-300 tabular-nums">
-                        <div>
-                          Invoice: {asn.invoiceNo} · Dispatched {asn.dispatchDate}
-                        </div>
-                        <div>
-                          Transporter: {asn.transporter} · Vehicle: {asn.vehicleNo}
-                        </div>
-                        <div className="flex items-center gap-2 pt-1">
-                          {asn.hasInvoicePdf && (
-                            <button
-                              type="button"
-                              onClick={() => onNotify(`Downloaded ${asn.asnNumber} PDF receipt`)}
-                              className="flex-1 min-h-[38px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold text-slate-800 dark:text-slate-100"
-                            >
-                              Download PDF
-                            </button>
-                          )}
-                          {moduleFlags.invoiceRegister === 'Y' &&
-                            asn.status !== 'GRN created' &&
-                            asn.invoiceNo !== '-' &&
-                            onDeleteAsnInvoice && (
-                              <button
-                                type="button"
-                                onClick={() => onDeleteAsnInvoice(asn.id)}
-                                className="min-h-[38px] px-3 rounded-xl border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-400 font-semibold flex items-center gap-1"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                                Delete Invoice
-                              </button>
+          </Stack>
+          <Box className="thin-scrollbar" sx={mobileListScrollSx}>
+            {filteredAsn.length === 0
+              ? emptyCard(`No ASNs in "${asnFilter}" stage.`)
+              : filteredAsn.map((asn) => {
+                  const expanded = Boolean(expandedCardIds[asn.id]);
+                  return (
+                    <Paper key={asn.id} elevation={0} sx={{ ...cardSx, overflow: 'hidden' }}>
+                      <Box
+                        component="button"
+                        type="button"
+                        onClick={() => toggleCard(asn.id)}
+                        aria-expanded={expanded}
+                        sx={{
+                          width: '100%',
+                          textAlign: 'left',
+                          p: 1.75,
+                          border: 0,
+                          bgcolor: 'transparent',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 0.75,
+                        }}
+                      >
+                        <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
+                          <Typography className="tabular-nums" sx={{ fontSize: 14, fontWeight: 700 }}>
+                            {asn.asnNumber}
+                          </Typography>
+                          <Stack direction="row" alignItems="center" spacing={1} sx={{ flexShrink: 0 }}>
+                            <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'primary.dark' }}>
+                              {asn.status}
+                            </Typography>
+                            {expanded ? (
+                              <ChevronUp style={{ ...iconSm, color: '#94a3b8' }} />
+                            ) : (
+                              <ChevronDown style={{ ...iconSm, color: '#94a3b8' }} />
                             )}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
+                          </Stack>
+                        </Stack>
+                        <Stack
+                          direction="row"
+                          alignItems="center"
+                          justifyContent="space-between"
+                          className="tabular-nums"
+                          sx={{ fontSize: 12 }}
+                        >
+                          <Typography component="span" sx={{ color: 'text.secondary', fontSize: 12 }}>
+                            {asn.poNumber}
+                          </Typography>
+                          <Typography component="span" sx={{ fontWeight: 600, fontSize: 12 }}>
+                            {asn.qtyDispatched} {asn.uom}
+                          </Typography>
+                        </Stack>
+                      </Box>
+
+                      {expanded && (
+                        <Box sx={{ ...expandedPanelSx, fontSize: 11, color: 'text.secondary' }} className="tabular-nums">
+                          <Box sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            Invoice: {asn.invoiceNo} · Dispatched {asn.dispatchDate}
+                          </Box>
+                          <Box sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            Transporter: {asn.transporter} · Vehicle: {asn.vehicleNo}
+                          </Box>
+                          {(() => {
+                            const canDownload = Boolean(asn.hasInvoicePdf);
+                            const canDelete =
+                              moduleFlags.invoiceRegister === 'Y' &&
+                              asn.status !== 'GRN created' &&
+                              asn.invoiceNo !== '-' &&
+                              Boolean(onDeleteAsnInvoice);
+                            if (!canDownload && !canDelete) return null;
+                            const columns = canDownload && canDelete ? 2 : 1;
+                            return (
+                              <Box sx={mobileCardActionRowSx(columns)}>
+                                {canDownload && (
+                                  <Button
+                                    type="button"
+                                    onClick={() => onNotify(`Downloaded ${asn.asnNumber} PDF receipt`)}
+                                    sx={mobileCardActionBtnSx}
+                                  >
+                                    Download PDF
+                                  </Button>
+                                )}
+                                {canDelete && (
+                                  <Button
+                                    type="button"
+                                    onClick={() => onDeleteAsnInvoice?.(asn.id)}
+                                    sx={mobileCardDangerBtnSx}
+                                  >
+                                    <Trash2 style={iconXs} />
+                                    Delete
+                                  </Button>
+                                )}
+                              </Box>
+                            );
+                          })()}
+                        </Box>
+                      )}
+                    </Paper>
+                  );
+                })}
+          </Box>
+        </Box>
       );
     }
 
-    // 5. Inspection Screens
     if (
       activeScreen === 'otg-external-inspection' ||
       activeScreen === 'otg-pending-internal-inspection' ||
@@ -1176,8 +1435,8 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
         activeScreen === 'otg-external-inspection'
           ? 'External'
           : activeScreen === 'otg-pending-internal-inspection'
-          ? 'Pending Internal'
-          : 'Internal & Joint';
+            ? 'Pending Internal'
+            : 'Internal & Joint';
       const q = listSearch.trim().toLowerCase();
       const list = (
         datasetMode === 'captured' && activeScreen !== 'otg-internal-joint-inspection'
@@ -1192,78 +1451,94 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
       );
 
       return (
-        <div className="flex-1 flex flex-col min-h-0">
-          <div className="px-4 pt-3 pb-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2">
-            <div className="flex-1">{renderSearchBar('Search inspection or PO...')}</div>
-            <button
-              type="button"
-              onClick={() => setRaiseInspOpen(true)}
-              className="min-h-[40px] px-3 rounded-xl bg-blue-700 text-white text-xs font-semibold flex items-center gap-1 shrink-0"
-            >
-              <Plus className="w-3.5 h-3.5" />
+        <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+          <Stack
+            direction="row"
+            alignItems="center"
+            spacing={1}
+            sx={{ px: 2, pt: 1.5, pb: 1.25, borderBottom: 1, borderColor: MOBILE_BORDER }}
+          >
+            <Box sx={{ flex: 1 }}>{renderSearchBar('Search inspection or PO...')}</Box>
+            <Button type="button" onClick={() => setRaiseInspOpen(true)} sx={{ ...primaryBtnSx, flexShrink: 0, px: 1.5 }}>
+              <Plus style={iconXs} />
               Raise QA
-            </button>
-          </div>
+            </Button>
+          </Stack>
 
-          <div className="flex-1 overflow-y-auto px-4 pt-3.5 pb-28 space-y-3 thin-scrollbar">
+          <Box className="thin-scrollbar" sx={mobileListScrollSx}>
             {list.length === 0 ? (
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 text-center space-y-2">
-                <ClipboardCheck className="w-7 h-7 text-slate-400 mx-auto" />
-                <div className="text-sm font-semibold">No Records Found</div>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+              <Paper
+                elevation={0}
+                sx={{ ...cardSx, p: 3, textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 1, alignItems: 'center' }}
+              >
+                <ClipboardCheck style={{ ...iconLg, color: '#94a3b8' }} />
+                <Typography sx={{ fontSize: 14, fontWeight: 600 }}>No Records Found</Typography>
+                <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
                   No {modeLabel.toLowerCase()} inspection requests are currently queued.
-                </p>
-              </div>
+                </Typography>
+              </Paper>
             ) : (
               list.map((ins) => {
                 const expanded = Boolean(expandedCardIds[ins.id]);
                 return (
-                  <div
-                    key={ins.id}
-                    className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden"
-                  >
-                    <button
+                  <Paper key={ins.id} elevation={0} sx={{ ...cardSx, overflow: 'hidden' }}>
+                    <Box
+                      component="button"
                       type="button"
                       onClick={() => toggleCard(ins.id)}
                       aria-expanded={expanded}
-                      className="w-full text-left p-3.5 space-y-1"
+                      sx={{
+                        width: '100%',
+                        textAlign: 'left',
+                        p: 1.75,
+                        border: 0,
+                        bgcolor: 'transparent',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 0.5,
+                      }}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-bold tabular-nums">{ins.inspectionNo}</span>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-xs font-semibold text-amber-700 dark:text-amber-400">
+                      <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
+                        <Typography className="tabular-nums" sx={{ fontSize: 14, fontWeight: 700 }}>
+                          {ins.inspectionNo}
+                        </Typography>
+                        <Stack direction="row" alignItems="center" spacing={1} sx={{ flexShrink: 0 }}>
+                          <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'warning.dark' }}>
                             {ins.status}
-                          </span>
+                          </Typography>
                           {expanded ? (
-                            <ChevronUp className="w-4 h-4 text-slate-400" />
+                            <ChevronUp style={{ ...iconSm, color: '#94a3b8' }} />
                           ) : (
-                            <ChevronDown className="w-4 h-4 text-slate-400" />
+                            <ChevronDown style={{ ...iconSm, color: '#94a3b8' }} />
                           )}
-                        </div>
-                      </div>
-                      <div className="text-xs text-slate-600 dark:text-slate-300 tabular-nums">
+                        </Stack>
+                      </Stack>
+                      <Typography className="tabular-nums" sx={{ fontSize: 12, color: 'text.secondary' }}>
                         {ins.poNumber}
-                      </div>
-                    </button>
+                      </Typography>
+                    </Box>
                     {expanded && (
-                      <div className="px-3.5 pb-3.5 pt-2.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-[11px] text-slate-600 dark:text-slate-300 space-y-1 tabular-nums">
-                        <div>ASN: {ins.asnNumber}</div>
-                        <div>
+                      <Box
+                        className="tabular-nums"
+                        sx={{ ...expandedPanelSx, fontSize: 11, color: 'text.secondary', gap: 0.5 }}
+                      >
+                        <Box>ASN: {ins.asnNumber}</Box>
+                        <Box>
                           {ins.plant} · {ins.inspector} · {ins.scheduledDate}
-                        </div>
-                        {ins.remarks && <div>Remarks: {ins.remarks}</div>}
-                      </div>
+                        </Box>
+                        {ins.remarks && <Box>Remarks: {ins.remarks}</Box>}
+                      </Box>
                     )}
-                  </div>
+                  </Paper>
                 );
               })
             )}
-          </div>
-        </div>
+          </Box>
+        </Box>
       );
     }
 
-    // 6. Messages
     if (activeScreen === 'otg-messages') {
       const q = listSearch.trim().toLowerCase();
       const filteredMsgs = messages.filter((m) =>
@@ -1275,55 +1550,68 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
       );
 
       return (
-        <div className="flex-1 flex flex-col min-h-0">
-          <div className="px-4 pt-3 pb-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2">
-            <div className="flex-1">{renderSearchBar('Search PO messages...')}</div>
-            <button
-              type="button"
-              onClick={() => setComposeMsgDraft({})}
-              className="min-h-[40px] px-3 rounded-xl bg-blue-700 text-white text-xs font-semibold flex items-center gap-1 shrink-0"
-            >
-              <Send className="w-3.5 h-3.5" />
+        <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+          <Stack
+            direction="row"
+            alignItems="center"
+            spacing={1}
+            sx={{ px: 2, pt: 1.5, pb: 1.25, borderBottom: 1, borderColor: MOBILE_BORDER }}
+          >
+            <Box sx={{ flex: 1 }}>{renderSearchBar('Search PO messages...')}</Box>
+            <Button type="button" onClick={() => setComposeMsgDraft({})} sx={{ ...primaryBtnSx, flexShrink: 0, px: 1.5 }}>
+              <Send style={iconXs} />
               New
-            </button>
-          </div>
-          <div className="flex-1 overflow-y-auto px-4 pt-3.5 pb-28 space-y-3 thin-scrollbar">
+            </Button>
+          </Stack>
+          <Box className="thin-scrollbar" sx={mobileListScrollSx}>
             {filteredMsgs.map((m) => {
               const expanded = Boolean(expandedCardIds[m.id]);
               return (
-                <div
-                  key={m.id}
-                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden"
-                >
-                  <button
+                <Paper key={m.id} elevation={0} sx={{ ...cardSx, overflow: 'hidden' }}>
+                  <Box
+                    component="button"
                     type="button"
                     onClick={() => toggleCard(m.id)}
                     aria-expanded={expanded}
-                    className="w-full text-left p-3.5 space-y-1.5"
+                    sx={{
+                      width: '100%',
+                      textAlign: 'left',
+                      p: 1.75,
+                      border: 0,
+                      bgcolor: 'transparent',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 0.75,
+                    }}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-blue-700 dark:text-blue-400 tabular-nums">
+                    <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
+                      <Typography className="tabular-nums" sx={{ fontSize: 12, fontWeight: 600, color: 'primary.dark' }}>
                         {m.referenceNo}
-                      </span>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <span className="text-[11px] text-slate-400 tabular-nums">{m.timestamp}</span>
+                      </Typography>
+                      <Stack direction="row" alignItems="center" spacing={0.75} sx={{ flexShrink: 0 }}>
+                        <Typography className="tabular-nums" sx={{ fontSize: 11, color: 'text.disabled' }}>
+                          {m.timestamp}
+                        </Typography>
                         {expanded ? (
-                          <ChevronUp className="w-4 h-4 text-slate-400" />
+                          <ChevronUp style={{ ...iconSm, color: '#94a3b8' }} />
                         ) : (
-                          <ChevronDown className="w-4 h-4 text-slate-400" />
+                          <ChevronDown style={{ ...iconSm, color: '#94a3b8' }} />
                         )}
-                      </div>
-                    </div>
-                    <div className="text-sm font-semibold flex items-center gap-1.5">
-                      <MailOpen className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span className="truncate">{m.subject}</span>
-                    </div>
-                  </button>
+                      </Stack>
+                    </Stack>
+                    <Stack direction="row" alignItems="center" spacing={0.75} sx={{ fontSize: 14, fontWeight: 600 }}>
+                      <MailOpen style={{ ...iconXs, color: '#94a3b8', flexShrink: 0 }} />
+                      <Typography noWrap sx={{ fontSize: 14, fontWeight: 600 }}>
+                        {m.subject}
+                      </Typography>
+                    </Stack>
+                  </Box>
                   {expanded && (
-                    <div className="px-3.5 pb-3.5 pt-2.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-2.5">
-                      <div className="text-[11px] text-slate-400">{m.sender}</div>
-                      <p className="text-xs text-slate-600 dark:text-slate-300">{m.preview}</p>
-                      <button
+                    <Box sx={{ ...expandedPanelSx, gap: 1.25 }}>
+                      <Typography sx={{ fontSize: 11, color: 'text.disabled' }}>{m.sender}</Typography>
+                      <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{m.preview}</Typography>
+                      <Button
                         type="button"
                         onClick={() =>
                           setComposeMsgDraft({
@@ -1331,194 +1619,291 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
                             subject: `RE: ${m.subject}`,
                           })
                         }
-                        className="w-full min-h-[40px] rounded-xl bg-blue-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5"
+                        sx={{ ...primaryBtnSx, width: '100%' }}
                       >
-                        <Send className="w-3.5 h-3.5" />
+                        <Send style={iconXs} />
                         Reply to Thread
-                      </button>
-                    </div>
+                      </Button>
+                    </Box>
                   )}
-                </div>
+                </Paper>
               );
             })}
-          </div>
-        </div>
+          </Box>
+        </Box>
       );
     }
 
-    // 7. Upload Center
     if (activeScreen === 'otg-upload') {
       return (
-        <div className="flex-1 overflow-y-auto px-4 pt-4 pb-28 space-y-4 thin-scrollbar">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3">
-            <div className="text-sm font-bold">Upload OTG Documents</div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+        <Box
+          className="thin-scrollbar"
+          sx={{
+            flex: 1,
+            overflowY: 'auto',
+            px: 2,
+            pt: 2,
+            pb: 14,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 2,
+          }}
+        >
+          <Paper elevation={0} sx={{ ...cardSx, p: 2, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+            <Typography sx={{ fontSize: 14, fontWeight: 700 }}>Upload OTG Documents</Typography>
+            <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
               Attach signed invoices, e-Way bills, or material test certificates directly from device storage or camera.
-            </p>
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
+            </Typography>
+            <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.25 }}>
+              <Button
                 type="button"
                 onClick={() => {
                   const name = `Invoice_Dispatch_${Math.floor(100 + Math.random() * 899)}.pdf`;
                   setUploadedFiles((prev) => [name, ...prev]);
                   onNotify(`Attached ${name}`);
                 }}
-                className="min-h-[48px] rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5"
-              >
-                <FileUp className="w-4 h-4" />
-                Browse PDF
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const name = `GatePass_Scan_${Math.floor(100 + Math.random() * 899)}.jpg`;
-                  setUploadedFiles((prev) => [name, ...prev]);
-                  onNotify(`Captured ${name}`);
+                sx={{
+                  minHeight: 48,
+                  borderRadius: '12px',
+                  border: 1,
+                  borderColor: MOBILE_BORDER,
+                  fontSize: 12,
+                  fontWeight: 600,
+                  textTransform: 'none',
+                  color: 'text.primary',
+                  gap: 0.75,
                 }}
-                className="min-h-[48px] rounded-xl bg-blue-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5"
               >
-                <Camera className="w-4 h-4" />
+                <FileUp style={iconSm} />
+                Browse PDF
+              </Button>
+              <Button type="button" onClick={() => {
+                const name = `GatePass_Scan_${Math.floor(100 + Math.random() * 899)}.jpg`;
+                setUploadedFiles((prev) => [name, ...prev]);
+                onNotify(`Captured ${name}`);
+              }} sx={{ ...primaryBtnSx, minHeight: 48 }}>
+                <Camera style={iconSm} />
                 Scan Doc
-              </button>
-            </div>
-          </div>
+              </Button>
+            </Box>
+          </Paper>
 
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl divide-y divide-slate-100 dark:divide-slate-800">
-            {uploadedFiles.map((file) => (
-              <div key={file} className="px-4 py-3 flex items-center justify-between text-xs">
-                <span className="font-medium truncate">{file}</span>
-                <span className="text-emerald-700 dark:text-emerald-400 font-semibold shrink-0">
+          <Paper elevation={0} sx={{ ...cardSx, overflow: 'hidden' }}>
+            {uploadedFiles.map((file, idx) => (
+              <Stack
+                key={file}
+                direction="row"
+                alignItems="center"
+                justifyContent="space-between"
+                sx={{
+                  px: 2,
+                  py: 1.5,
+                  fontSize: 12,
+                  borderTop: idx === 0 ? 0 : 1,
+                  borderColor: MOBILE_BORDER,
+                }}
+              >
+                <Typography noWrap sx={{ fontWeight: 500, fontSize: 12 }}>
+                  {file}
+                </Typography>
+                <Typography sx={{ fontWeight: 600, color: 'success.dark', flexShrink: 0, fontSize: 12 }}>
                   Uploaded
-                </span>
-              </div>
+                </Typography>
+              </Stack>
             ))}
-          </div>
-        </div>
+          </Paper>
+        </Box>
       );
     }
 
-    // 8. OTG Executive Dashboard
     const poPct = (v: number) => `${(v / Math.max(metrics.poStages.total, 1)) * 100}%`;
+    const dot = (color: string) => (
+      <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: color, flexShrink: 0 }} />
+    );
 
     return (
-      <div className="flex-1 overflow-y-auto px-4 pt-3.5 pb-32 space-y-3.5 thin-scrollbar">
-        {/* PO Stages Card */}
-        <button
+      <Box
+        className="thin-scrollbar"
+        sx={{
+          flex: 1,
+          overflowY: 'auto',
+          px: 2,
+          pt: 1.75,
+          pb: 16,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 1.75,
+        }}
+      >
+        <Box
+          component="button"
           type="button"
           onClick={() => onNavigate('otg-purchase-orders')}
-          className="w-full text-left bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3 hover:border-slate-300 dark:hover:border-slate-700 transition-colors"
+          sx={{
+            width: '100%',
+            textAlign: 'left',
+            ...cardSx,
+            p: 2,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 1.5,
+            cursor: 'pointer',
+            '&:hover': { borderColor: 'text.disabled' },
+          }}
         >
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                PO Stages
-              </div>
-              <div className="text-2xl font-bold tracking-tight tabular-nums mt-0.5">
+          <Stack direction="row" alignItems="center" justifyContent="space-between">
+            <Box>
+              <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary' }}>PO Stages</Typography>
+              <Typography className="tabular-nums" sx={{ fontSize: 24, fontWeight: 700, letterSpacing: '-0.02em', mt: 0.25 }}>
                 {metrics.poStages.total}
-              </div>
-            </div>
-            <span className="text-xs font-semibold text-blue-700 dark:text-blue-400 flex items-center gap-0.5">
-              View POs <ChevronRight className="w-4 h-4" />
-            </span>
-          </div>
+              </Typography>
+            </Box>
+            <Stack direction="row" alignItems="center" spacing={0.25} sx={{ fontSize: 12, fontWeight: 600, color: 'primary.dark' }}>
+              View POs <ChevronRight style={iconSm} />
+            </Stack>
+          </Stack>
 
-          <div className="h-2.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex">
-            <div style={{ width: poPct(metrics.poStages.pending) }} className="bg-amber-400" />
-            <div style={{ width: poPct(metrics.poStages.accepted) }} className="bg-emerald-600" />
-            <div style={{ width: poPct(metrics.poStages.rejected) }} className="bg-red-500" />
-          </div>
+          <Box
+            sx={{
+              height: 10,
+              width: '100%',
+              borderRadius: 999,
+              bgcolor: (theme) => (theme.palette.mode === 'dark' ? '#1e293b' : '#f1f5f9'),
+              overflow: 'hidden',
+              display: 'flex',
+            }}
+          >
+            <Box sx={{ width: poPct(metrics.poStages.pending), bgcolor: '#fbbf24' }} />
+            <Box sx={{ width: poPct(metrics.poStages.accepted), bgcolor: '#059669' }} />
+            <Box sx={{ width: poPct(metrics.poStages.rejected), bgcolor: '#ef4444' }} />
+          </Box>
 
-          <div className="grid grid-cols-2 gap-y-2 gap-x-4 text-xs pt-0.5">
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-                <span className="w-2 h-2 rounded-full bg-amber-400" />
-                Pending
-              </span>
-              <span className="font-bold tabular-nums">{metrics.poStages.pending}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-                <span className="w-2 h-2 rounded-full bg-emerald-600" />
-                Accepted
-              </span>
-              <span className="font-bold tabular-nums">{metrics.poStages.accepted}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-                <span className="w-2 h-2 rounded-full bg-red-500" />
-                Rejected
-              </span>
-              <span className="font-bold tabular-nums">{metrics.poStages.rejected}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-slate-400">
-                <span className="w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-600" />
-                Cancelled
-              </span>
-              <span className="font-semibold text-slate-400 tabular-nums">
-                {metrics.poStages.cancelled}
-              </span>
-            </div>
-          </div>
-        </button>
+          <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', rowGap: 1, columnGap: 2, fontSize: 12, pt: 0.25 }}>
+            {[
+              { label: 'Pending', value: metrics.poStages.pending, color: '#fbbf24', muted: false },
+              { label: 'Accepted', value: metrics.poStages.accepted, color: '#059669', muted: false },
+              { label: 'Rejected', value: metrics.poStages.rejected, color: '#ef4444', muted: false },
+              { label: 'Cancelled', value: metrics.poStages.cancelled, color: '#cbd5e1', muted: true },
+            ].map((row) => (
+              <Stack key={row.label} direction="row" alignItems="center" justifyContent="space-between">
+                <Stack
+                  direction="row"
+                  alignItems="center"
+                  spacing={0.75}
+                  sx={{ color: row.muted ? 'text.disabled' : 'text.secondary' }}
+                >
+                  {dot(row.color)}
+                  {row.label}
+                </Stack>
+                <Typography
+                  className="tabular-nums"
+                  sx={{ fontWeight: row.muted ? 600 : 700, color: row.muted ? 'text.disabled' : 'inherit', fontSize: 12 }}
+                >
+                  {row.value}
+                </Typography>
+              </Stack>
+            ))}
+          </Box>
+        </Box>
 
-        {/* Action Counters Strip */}
-        <div
-          className={`grid gap-2 ${
-            moduleFlags.otgInspection === 'Y' ? 'grid-cols-3' : 'grid-cols-1'
-          }`}
+        <Box
+          sx={{
+            display: 'grid',
+            gap: 1,
+            gridTemplateColumns: moduleFlags.otgInspection === 'Y' ? '1fr 1fr 1fr' : '1fr',
+          }}
         >
           {moduleFlags.otgInspection === 'Y' && (
-            <button
+            <Box
+              component="button"
               type="button"
               onClick={() => onNavigate('otg-external-inspection')}
-              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 border-t-2 border-t-amber-500 rounded-xl p-3 text-left"
+              sx={{
+                ...cardSx,
+                borderRadius: '12px',
+                p: 1.5,
+                textAlign: 'left',
+                borderTop: 2,
+                borderTopColor: '#f59e0b',
+                cursor: 'pointer',
+              }}
             >
-              <div className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">
+              <Typography sx={{ fontSize: 11, color: 'text.secondary', lineHeight: 1.25 }}>
                 Pending External
-              </div>
-              <div className="text-xl font-bold tabular-nums mt-1">{metrics.pendingExternal}</div>
-            </button>
+              </Typography>
+              <Typography className="tabular-nums" sx={{ fontSize: 20, fontWeight: 700, mt: 0.5 }}>
+                {metrics.pendingExternal}
+              </Typography>
+            </Box>
           )}
-          <button
+          <Box
+            component="button"
             type="button"
             onClick={() => onNavigate('otg-pending-asn')}
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 border-t-2 border-t-amber-500 rounded-xl p-3 text-left"
+            sx={{
+              ...cardSx,
+              borderRadius: '12px',
+              p: 1.5,
+              textAlign: 'left',
+              borderTop: 2,
+              borderTopColor: '#f59e0b',
+              cursor: 'pointer',
+            }}
           >
-            <div className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">
+            <Typography sx={{ fontSize: 11, color: 'text.secondary', lineHeight: 1.25 }}>
               {pendingAsnTitle}
-            </div>
-            <div className="text-xl font-bold tabular-nums mt-1">{metrics.pendingAsn}</div>
-          </button>
+            </Typography>
+            <Typography className="tabular-nums" sx={{ fontSize: 20, fontWeight: 700, mt: 0.5 }}>
+              {metrics.pendingAsn}
+            </Typography>
+          </Box>
           {moduleFlags.otgInspection === 'Y' && (
-            <button
+            <Box
+              component="button"
               type="button"
               onClick={() => onNavigate('otg-pending-internal-inspection')}
-              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 border-t-2 border-t-amber-500 rounded-xl p-3 text-left"
+              sx={{
+                ...cardSx,
+                borderRadius: '12px',
+                p: 1.5,
+                textAlign: 'left',
+                borderTop: 2,
+                borderTopColor: '#f59e0b',
+                cursor: 'pointer',
+              }}
             >
-              <div className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">
+              <Typography sx={{ fontSize: 11, color: 'text.secondary', lineHeight: 1.25 }}>
                 Pending Internal
-              </div>
-              <div className="text-xl font-bold tabular-nums mt-1">
+              </Typography>
+              <Typography className="tabular-nums" sx={{ fontSize: 20, fontWeight: 700, mt: 0.5 }}>
                 {metrics.pendingInternalInspection}
-              </div>
-            </button>
+              </Typography>
+            </Box>
           )}
-        </div>
+        </Box>
 
-        {/* DS Stages Donut Card */}
-        <button
+        <Box
+          component="button"
           type="button"
           onClick={() => onNavigate('otg-delivery-schedules')}
-          className="w-full text-left bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3"
+          sx={{
+            width: '100%',
+            textAlign: 'left',
+            ...cardSx,
+            p: 2,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 1.5,
+            cursor: 'pointer',
+          }}
         >
-          <div className="flex items-center justify-between">
-            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+          <Stack direction="row" alignItems="center" justifyContent="space-between">
+            <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary' }}>
               DS Stages (Delivery Schedules)
-            </div>
-            <ChevronRight className="w-4 h-4 text-slate-400" />
-          </div>
-          <div className="flex items-center gap-4">
+            </Typography>
+            <ChevronRight style={{ ...iconSm, color: '#94a3b8' }} />
+          </Stack>
+          <Stack direction="row" alignItems="center" spacing={2}>
             <DonutChart
               total={metrics.dsStages.total}
               segments={[
@@ -1527,45 +1912,55 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
                 { label: 'Future', value: metrics.dsStages.future, color: '#0EA5E9' },
               ]}
             />
-            <div className="flex-1 space-y-2 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 font-medium">
-                  <span className="w-2 h-2 rounded-full bg-red-500" />
-                  Overdue schedule
-                </span>
-                <span className="font-bold tabular-nums">{metrics.dsStages.overdue}</span>
-              </div>
-              <div className="flex items-center justify-between text-slate-400">
-                <span className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500/60" />
-                  Today schedule
-                </span>
-                <span className="tabular-nums">{metrics.dsStages.today}</span>
-              </div>
-              <div className="flex items-center justify-between text-slate-400">
-                <span className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-sky-500/60" />
-                  Future schedule
-                </span>
-                <span className="tabular-nums">{metrics.dsStages.future}</span>
-              </div>
-            </div>
-          </div>
-        </button>
+            <Stack spacing={1} sx={{ flex: 1, fontSize: 12 }}>
+              <Stack direction="row" alignItems="center" justifyContent="space-between">
+                <Stack direction="row" alignItems="center" spacing={0.75} sx={{ fontWeight: 500 }}>
+                  {dot('#ef4444')} Overdue schedule
+                </Stack>
+                <Typography className="tabular-nums" sx={{ fontWeight: 700, fontSize: 12 }}>
+                  {metrics.dsStages.overdue}
+                </Typography>
+              </Stack>
+              <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ color: 'text.disabled' }}>
+                <Stack direction="row" alignItems="center" spacing={0.75}>
+                  {dot('rgba(16, 185, 129, 0.6)')} Today schedule
+                </Stack>
+                <Typography className="tabular-nums" sx={{ fontSize: 12 }}>
+                  {metrics.dsStages.today}
+                </Typography>
+              </Stack>
+              <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ color: 'text.disabled' }}>
+                <Stack direction="row" alignItems="center" spacing={0.75}>
+                  {dot('rgba(14, 165, 233, 0.6)')} Future schedule
+                </Stack>
+                <Typography className="tabular-nums" sx={{ fontSize: 12 }}>
+                  {metrics.dsStages.future}
+                </Typography>
+              </Stack>
+            </Stack>
+          </Stack>
+        </Box>
 
-        {/* ASN Stages Donut Card */}
-        <button
+        <Box
+          component="button"
           type="button"
           onClick={() => onNavigate('otg-asn')}
-          className="w-full text-left bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3"
+          sx={{
+            width: '100%',
+            textAlign: 'left',
+            ...cardSx,
+            p: 2,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 1.5,
+            cursor: 'pointer',
+          }}
         >
-          <div className="flex items-center justify-between">
-            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-              ASN Stages
-            </div>
-            <ChevronRight className="w-4 h-4 text-slate-400" />
-          </div>
-          <div className="flex items-center gap-4">
+          <Stack direction="row" alignItems="center" justifyContent="space-between">
+            <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary' }}>ASN Stages</Typography>
+            <ChevronRight style={{ ...iconSm, color: '#94a3b8' }} />
+          </Stack>
+          <Stack direction="row" alignItems="center" spacing={2}>
             <DonutChart
               total={metrics.asnStages.total}
               segments={[
@@ -1579,238 +1974,325 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
                 { label: 'GRN created', value: metrics.asnStages.grnCreated, color: '#16A34A' },
               ]}
             />
-            <div className="flex-1 space-y-1.5 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-blue-600" />
-                  In transit
-                </span>
-                <span className="font-bold tabular-nums">{metrics.asnStages.inTransit}</span>
-              </div>
+            <Stack spacing={0.75} sx={{ flex: 1, fontSize: 12 }}>
+              <Stack direction="row" alignItems="center" justifyContent="space-between">
+                <Stack direction="row" alignItems="center" spacing={0.75}>
+                  {dot('#2563eb')} In transit
+                </Stack>
+                <Typography className="tabular-nums" sx={{ fontWeight: 700, fontSize: 12 }}>
+                  {metrics.asnStages.inTransit}
+                </Typography>
+              </Stack>
               {moduleFlags.rr && (
-                <div className="flex items-center justify-between">
-                  <span className="flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-yellow-500" />
-                    Pending for RR
-                  </span>
-                  <span className="font-bold tabular-nums">{metrics.asnStages.pendingForRr}</span>
-                </div>
+                <Stack direction="row" alignItems="center" justifyContent="space-between">
+                  <Stack direction="row" alignItems="center" spacing={0.75}>
+                    {dot('#eab308')} Pending for RR
+                  </Stack>
+                  <Typography className="tabular-nums" sx={{ fontWeight: 700, fontSize: 12 }}>
+                    {metrics.asnStages.pendingForRr}
+                  </Typography>
+                </Stack>
               )}
               {moduleFlags.grn && (
-                <div className="flex items-center justify-between text-slate-400">
-                  <span className="flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-orange-300" />
-                    Pending for GRN
-                  </span>
-                  <span className="tabular-nums">{metrics.asnStages.pendingForGrn}</span>
-                </div>
+                <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ color: 'text.disabled' }}>
+                  <Stack direction="row" alignItems="center" spacing={0.75}>
+                    {dot('#fdba74')} Pending for GRN
+                  </Stack>
+                  <Typography className="tabular-nums" sx={{ fontSize: 12 }}>
+                    {metrics.asnStages.pendingForGrn}
+                  </Typography>
+                </Stack>
               )}
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-600" />
-                  GRN created
-                </span>
-                <span className="font-bold tabular-nums">{metrics.asnStages.grnCreated}</span>
-              </div>
-            </div>
-          </div>
-        </button>
+              <Stack direction="row" alignItems="center" justifyContent="space-between">
+                <Stack direction="row" alignItems="center" spacing={0.75}>
+                  {dot('#059669')} GRN created
+                </Stack>
+                <Typography className="tabular-nums" sx={{ fontWeight: 700, fontSize: 12 }}>
+                  {metrics.asnStages.grnCreated}
+                </Typography>
+              </Stack>
+            </Stack>
+          </Stack>
+        </Box>
 
-        {/* GRN Stages Card (when GRN module enabled) */}
         {moduleFlags.grn && (
-          <button
+          <Box
+            component="button"
             type="button"
             onClick={() => onNavigate('otg-asn')}
-            className="w-full text-left bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex items-center justify-between"
+            sx={{
+              width: '100%',
+              textAlign: 'left',
+              ...cardSx,
+              p: 2,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              cursor: 'pointer',
+            }}
           >
-            <div>
-              <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                GRN Summary
-              </div>
-              <div className="text-sm font-semibold mt-1 tabular-nums">
+            <Box>
+              <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary' }}>GRN Summary</Typography>
+              <Typography className="tabular-nums" sx={{ fontSize: 14, fontWeight: 600, mt: 0.5 }}>
                 {metrics.grnStages?.grnCreated ?? metrics.asnStages.grnCreated} GRN Created ·{' '}
                 {metrics.grnStages?.pendingGrn ?? metrics.asnStages.pendingForGrn} Pending GRN
-              </div>
-            </div>
-            <ChevronRight className="w-4 h-4 text-slate-400" />
-          </button>
+              </Typography>
+            </Box>
+            <ChevronRight style={{ ...iconSm, color: '#94a3b8' }} />
+          </Box>
         )}
 
-        {/* External Inspection Card */}
         {moduleFlags.otgInspection === 'Y' && (
-          <button
+          <Box
+            component="button"
             type="button"
             onClick={() => onNavigate('otg-external-inspection')}
-            className="w-full text-left bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex items-center justify-between"
+            sx={{
+              width: '100%',
+              textAlign: 'left',
+              ...cardSx,
+              p: 2,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              cursor: 'pointer',
+            }}
           >
-            <div>
-              <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+            <Box>
+              <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary' }}>
                 External Inspection
-              </div>
-              <div className="text-sm font-medium mt-1">
+              </Typography>
+              <Typography sx={{ fontSize: 14, fontWeight: 500, mt: 0.5 }}>
                 {metrics.externalInspectionCount === 0
                   ? 'No Records Found'
                   : `${metrics.externalInspectionCount} active inspections`}
-              </div>
-            </div>
-            <ChevronRight className="w-4 h-4 text-slate-400" />
-          </button>
+              </Typography>
+            </Box>
+            <ChevronRight style={{ ...iconSm, color: '#94a3b8' }} />
+          </Box>
         )}
-      </div>
+      </Box>
     );
   };
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 relative">
-      {/* Slim 1-Line OTG Context Switcher & Sync + Prev/Next Stepper */}
-      <div className="shrink-0 h-11 px-3 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 z-10">
-        <button
+    <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, position: 'relative' }}>
+      <Stack
+        direction="row"
+        alignItems="center"
+        justifyContent="space-between"
+        spacing={1}
+        sx={{
+          flexShrink: 0,
+          height: 44,
+          px: 1.5,
+          bgcolor: (theme) =>
+            theme.palette.mode === 'dark' ? 'rgba(15, 23, 42, 0.95)' : 'rgba(255, 255, 255, 0.95)',
+          backdropFilter: 'blur(12px)',
+          borderBottom: 1,
+          borderColor: MOBILE_BORDER,
+          zIndex: 10,
+        }}
+      >
+        <Button
           type="button"
           onClick={() => setBentoOpen((v) => !v)}
           aria-expanded={bentoOpen}
-          className="min-h-[34px] px-2.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/90 hover:bg-slate-200/70 dark:hover:bg-slate-700/80 flex items-center gap-2 min-w-0 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/35"
+          sx={{
+            minHeight: 34,
+            px: 1.25,
+            borderRadius: '12px',
+            bgcolor: (theme) =>
+              theme.palette.mode === 'dark' ? 'rgba(30, 41, 59, 0.9)' : 'rgba(241, 245, 249, 0.9)',
+            textTransform: 'none',
+            gap: 1,
+            minWidth: 0,
+            color: 'text.primary',
+          }}
         >
-          <span className="text-blue-700 dark:text-blue-400 shrink-0">{currentMenu.icon}</span>
-          <span className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
+          <Box sx={{ color: 'primary.dark', flexShrink: 0, display: 'flex' }}>{currentMenu.icon}</Box>
+          <Typography noWrap sx={{ fontSize: 12, fontWeight: 700 }}>
             {currentMenu.label}
-          </span>
+          </Typography>
           {currentMenu.count !== undefined && (
-            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+            <Typography className="tabular-nums" sx={{ fontSize: 11, fontWeight: 600, color: 'text.secondary', flexShrink: 0 }}>
               {currentMenu.count}
-            </span>
+            </Typography>
           )}
           <ChevronDown
-            className={`w-3.5 h-3.5 text-slate-500 shrink-0 transition-transform duration-150 ${
-              bentoOpen ? 'rotate-180' : ''
-            }`}
+            style={{
+              ...iconXs,
+              color: '#64748b',
+              flexShrink: 0,
+              transform: bentoOpen ? 'rotate(180deg)' : 'none',
+              transition: 'transform 150ms',
+            }}
           />
-        </button>
+        </Button>
 
-        <div className="flex items-center gap-1 shrink-0">
+        <Stack direction="row" alignItems="center" spacing={0.5} sx={{ flexShrink: 0 }}>
           {onSyncOtg && (
-            <button
-              type="button"
-              onClick={onSyncOtg}
-              aria-label="Sync OTG API"
-              title="Sync OTG Data"
-              className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 flex items-center justify-center hover:bg-slate-50 dark:hover:bg-slate-800"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isSyncingOtg ? 'animate-spin' : ''}`} />
-            </button>
+            <IconButton type="button" onClick={onSyncOtg} aria-label="Sync OTG API" title="Sync OTG Data" sx={navIconBtnSx}>
+              <RefreshCw style={iconXs} className={isSyncingOtg ? 'animate-spin' : undefined} />
+            </IconButton>
           )}
-          <button
+          <IconButton
             type="button"
             onClick={() => stepOtgScreen(-1)}
             aria-label="Previous OTG workflow"
             title="Previous OTG screen"
-            className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 flex items-center justify-center hover:bg-slate-50 dark:hover:bg-slate-800"
+            sx={navIconBtnSx}
           >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-          <button
+            <ChevronLeft style={iconSm} />
+          </IconButton>
+          <IconButton
             type="button"
             onClick={() => stepOtgScreen(1)}
             aria-label="Next OTG workflow"
             title="Next OTG screen"
-            className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 flex items-center justify-center hover:bg-slate-50 dark:hover:bg-slate-800"
+            sx={navIconBtnSx}
           >
-            <ChevronRight className="w-4 h-4" />
-          </button>
-        </div>
-      </div>
+            <ChevronRight style={iconSm} />
+          </IconButton>
+        </Stack>
+      </Stack>
 
-      {/* Full-Width Active OTG Sub-Screen */}
       {renderSubScreenBody()}
 
-
-
-      {/* Thumb-Zone Frosted OTG Bento Hub Sheet */}
       {bentoOpen && (
         <>
-          <button
+          <Box
+            component="button"
             type="button"
             aria-label="Close OTG Bento Menu"
             onClick={() => setBentoOpen(false)}
-            className="absolute inset-0 z-20 bg-slate-950/20 dark:bg-black/50 backdrop-blur-[2px]"
+            sx={{
+              position: 'absolute',
+              inset: 0,
+              zIndex: 20,
+              bgcolor: (theme) =>
+                theme.palette.mode === 'dark' ? 'rgba(0,0,0,0.5)' : 'rgba(2, 6, 23, 0.2)',
+              backdropFilter: 'blur(2px)',
+              border: 0,
+              cursor: 'pointer',
+            }}
           />
-          <div className="absolute bottom-[132px] left-3.5 right-3.5 z-30 rounded-[26px] bg-white/98 dark:bg-slate-900/98 backdrop-blur-2xl border border-slate-200/90 dark:border-slate-700/80 shadow-[0_22px_50px_-12px_rgba(15,23,42,0.28)] p-3.5 space-y-2.5 max-h-[65%] overflow-y-auto thin-scrollbar">
-            <div className="flex items-center justify-between px-1">
-              <div>
-                <div className="text-[10px] font-semibold text-blue-700 dark:text-blue-400 uppercase tracking-wider">
+          <Box
+            className="thin-scrollbar"
+            sx={{
+              position: 'absolute',
+              bottom: 132,
+              left: 14,
+              right: 14,
+              zIndex: 30,
+              borderRadius: '26px',
+              bgcolor: (theme) =>
+                theme.palette.mode === 'dark' ? 'rgba(15, 23, 42, 0.98)' : 'rgba(255, 255, 255, 0.98)',
+              backdropFilter: 'blur(24px)',
+              border: 1,
+              borderColor: MOBILE_BORDER,
+              boxShadow: '0 22px 50px -12px rgba(15,23,42,0.28)',
+              p: 1.75,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 1.25,
+              maxHeight: '65%',
+              overflowY: 'auto',
+            }}
+          >
+            <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ px: 0.5 }}>
+              <Box>
+                <Typography
+                  sx={{
+                    fontSize: 10,
+                    fontWeight: 600,
+                    color: 'primary.dark',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.06em',
+                  }}
+                >
                   Order to GRN
-                </div>
-                <div className="text-xs font-bold">
+                </Typography>
+                <Typography sx={{ fontSize: 12, fontWeight: 700 }}>
                   Jump Anywhere ({otgSubMenus.length} Workflows)
-                </div>
-              </div>
-              <span className="text-[11px] font-medium text-slate-400 tabular-nums">
+                </Typography>
+              </Box>
+              <Typography className="tabular-nums" sx={{ fontSize: 11, fontWeight: 500, color: 'text.disabled' }}>
                 {currentIndex + 1} / {otgSubMenus.length}
-              </span>
-            </div>
+              </Typography>
+            </Stack>
 
-            <div className="grid grid-cols-3 gap-2">
+            <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 1 }}>
               {otgSubMenus.map((item) => {
                 const active = effectiveOtgScreen === item.id;
                 return (
-                  <button
+                  <Button
                     key={item.id}
                     type="button"
                     onClick={() => jumpToOtgScreen(item.id)}
-                    className={`min-h-[74px] p-2.5 rounded-2xl border text-left flex flex-col justify-between transition-colors ${
-                      active
-                        ? 'bg-slate-900 dark:bg-slate-100 border-slate-900 dark:border-slate-100 text-white dark:text-slate-900'
-                        : 'bg-slate-50/90 dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700/70 text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800'
-                    }`}
+                    sx={{
+                      minHeight: 74,
+                      p: 1.25,
+                      borderRadius: '16px',
+                      border: 1,
+                      textAlign: 'left',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'space-between',
+                      alignItems: 'stretch',
+                      textTransform: 'none',
+                      bgcolor: active ? 'text.primary' : (theme) =>
+                        theme.palette.mode === 'dark' ? 'rgba(30, 41, 59, 0.7)' : 'rgba(248, 250, 252, 0.9)',
+                      borderColor: active ? 'text.primary' : 'divider',
+                      color: active ? 'background.paper' : 'text.primary',
+                    }}
                   >
-                    <div className="flex items-center justify-between gap-1">
-                      <span
-                        className={
-                          active
-                            ? 'text-white dark:text-slate-900'
-                            : 'text-blue-700 dark:text-blue-400'
-                        }
-                      >
-                        {item.icon}
-                      </span>
+                    <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={0.5}>
+                      <Box sx={{ color: active ? 'inherit' : 'primary.dark', display: 'flex' }}>{item.icon}</Box>
                       {item.count !== undefined && (
-                        <span
-                          className={`text-xs font-bold tabular-nums ${
-                            active
-                              ? 'text-slate-200 dark:text-slate-700'
+                        <Typography
+                          className="tabular-nums"
+                          sx={{
+                            fontSize: 12,
+                            fontWeight: 700,
+                            color: active
+                              ? 'inherit'
                               : item.badgeTone === 'red'
-                              ? 'text-red-600 dark:text-red-400'
-                              : item.badgeTone === 'amber'
-                              ? 'text-amber-700 dark:text-amber-400'
-                              : 'text-slate-700 dark:text-slate-200'
-                          }`}
+                                ? 'error.main'
+                                : item.badgeTone === 'amber'
+                                  ? 'warning.dark'
+                                  : 'text.primary',
+                            opacity: active ? 0.85 : 1,
+                          }}
                         >
                           {item.count}
-                        </span>
+                        </Typography>
                       )}
-                    </div>
-                    <div className="mt-1.5">
-                      <div className="text-[11px] font-semibold leading-tight truncate">
+                    </Stack>
+                    <Box sx={{ mt: 0.75 }}>
+                      <Typography noWrap sx={{ fontSize: 11, fontWeight: 600, lineHeight: 1.25 }}>
                         {item.shortLabel}
-                      </div>
-                      <div
-                        className={`text-[9px] truncate mt-0.5 ${
-                          active
-                            ? 'text-slate-300 dark:text-slate-600'
-                            : 'text-slate-500 dark:text-slate-400'
-                        }`}
+                      </Typography>
+                      <Typography
+                        noWrap
+                        sx={{
+                          fontSize: 9,
+                          mt: 0.25,
+                          color: active ? 'inherit' : 'text.secondary',
+                          opacity: active ? 0.7 : 1,
+                        }}
                       >
                         {item.subtitle}
-                      </div>
-                    </div>
-                  </button>
+                      </Typography>
+                    </Box>
+                  </Button>
                 );
               })}
-            </div>
-          </div>
+            </Box>
+          </Box>
         </>
       )}
 
-      {/* Action Bottom Sheets */}
       {asnDraft && (
         <CreateAsnSheet
           initial={asnDraft}
@@ -1826,8 +2308,8 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
             activeScreen === 'otg-pending-internal-inspection'
               ? 'Pending Internal'
               : activeScreen === 'otg-internal-joint-inspection'
-              ? 'Internal & Joint'
-              : 'External'
+                ? 'Internal & Joint'
+                : 'External'
           }
           onClose={() => setRaiseInspOpen(false)}
           onSubmit={onRaiseInspection}
@@ -1850,6 +2332,6 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
           onClose={() => setPoInspModal(null)}
         />
       )}
-    </div>
+    </Box>
   );
 };

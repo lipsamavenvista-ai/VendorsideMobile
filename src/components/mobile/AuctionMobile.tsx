@@ -1,5 +1,27 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Box,
+  Button,
+  IconButton,
+  MenuItem,
+  Paper,
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material';
+import { useReportOverlayOpen } from './MobileChromeContext';
+import {
+  MOBILE_BORDER,
+  mobileCardSx,
+  mobileFilterTabSx,
+  mobileHairlineTopSx,
+  mobileListScrollSx,
+  mobileMutedSx,
+  mobilePrimaryBtnSx,
+  mobileTitleSx,
+  SHELL_OVERLAY_SX,
+} from './mobileChromeSx';
+import {
   AlertTriangle,
   Bell,
   BellOff,
@@ -28,6 +50,49 @@ import {
   DatasetMode,
   MobilePlatform,
 } from '../../types/vendx';
+
+const iconSm = { width: 16, height: 16 } as const;
+const iconXs = { width: 14, height: 14 } as const;
+const iconMd = { width: 20, height: 20 } as const;
+const iconTiny = { width: 12, height: 12 } as const;
+
+const cardSx = {
+  ...mobileCardSx,
+} as const;
+
+const primaryBtnSx = mobilePrimaryBtnSx;
+
+const fieldInputSx = {
+  height: 44,
+  borderRadius: '12px',
+  fontSize: 14,
+  bgcolor: (theme: { palette: { mode: string } }) =>
+    theme.palette.mode === 'dark' ? '#1e293b' : '#f8fafc',
+};
+
+const segmentTrackSx = {
+  display: 'grid',
+  gridTemplateColumns: '1fr 1fr',
+  p: 0.5,
+  borderRadius: '999px',
+  bgcolor: 'grey.100',
+  border: '1px solid',
+  borderColor: MOBILE_BORDER,
+};
+
+const segmentBtnSx = (active: boolean) => ({
+  ...mobileFilterTabSx(active),
+  minHeight: 36,
+  width: '100%',
+  borderRadius: '999px',
+  borderColor: active ? 'primary.100' : 'transparent',
+  bgcolor: active ? 'background.paper' : 'transparent',
+  color: active ? 'primary.main' : 'text.secondary',
+  boxShadow: active ? '0 1px 2px rgba(31, 43, 58, 0.06)' : 'none',
+});
+
+const sheetRadius = (platform: MobilePlatform) =>
+  platform === 'android' ? '28px' : '24px';
 
 interface AuctionMobileProps {
   platform: MobilePlatform;
@@ -123,11 +188,13 @@ export const AuctionMobile: React.FC<AuctionMobileProps> = ({
   const [itemRateDrafts, setItemRateDrafts] = useState<Record<string, string>>({});
   const [bidError, setBidError] = useState<string | null>(null);
   const [showTermsModal, setShowTermsModal] = useState(false);
+
+  useReportOverlayOpen(showFilterSheet || showDateSheet || showTermsModal);
+
   const [chatType, setChatType] = useState<10 | 20>(20);
   const [chatInput, setChatInput] = useState('');
   const [expandedAuctionIds, setExpandedAuctionIds] = useState<Record<string, boolean>>({});
 
-  // Pull-to-refresh gesture & visual feedback state
   const PULL_THRESHOLD = 56;
   const MAX_PULL = 88;
   const listScrollRef = useRef<HTMLDivElement | null>(null);
@@ -431,11 +498,15 @@ export const AuctionMobile: React.FC<AuctionMobileProps> = ({
       const best = selectedAuction.lowestOrHighestBid;
       if (best !== null && best !== undefined && selectedAuction.stageCode === 50) {
         if (!isForward && amt >= best) {
-          setBidError(`Reverse bid must be lower than current L1 (${formatMoney(best, selectedAuction.currency)}).`);
+          setBidError(
+            `Reverse bid must be lower than current L1 (${formatMoney(best, selectedAuction.currency)}).`
+          );
           return;
         }
         if (isForward && amt <= best) {
-          setBidError(`Forward bid must exceed current H1 (${formatMoney(best, selectedAuction.currency)}).`);
+          setBidError(
+            `Forward bid must exceed current H1 (${formatMoney(best, selectedAuction.currency)}).`
+          );
           return;
         }
       }
@@ -445,212 +516,325 @@ export const AuctionMobile: React.FC<AuctionMobileProps> = ({
     };
 
     return (
-      <div className="relative flex-1 flex flex-col min-h-0">
-        {/* Room Segmented Sub-Tabs */}
-        <div className="shrink-0 px-4 pt-2.5 pb-2 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 grid grid-cols-4 gap-1 text-[11px]">
+      <Box sx={{ position: 'relative', flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+        <Box
+          sx={{
+            flexShrink: 0,
+            px: 2,
+            pt: 1.25,
+            pb: 1,
+            bgcolor: 'background.paper',
+            borderBottom: 1,
+            borderColor: MOBILE_BORDER,
+            display: 'grid',
+            gridTemplateColumns: 'repeat(4, 1fr)',
+            gap: 0.5,
+            fontSize: 11,
+          }}
+        >
           {(
             [
-              { id: 'overview', label: 'Bid Room' },
-              { id: 'history', label: `History (${selectedAuction.bidHistory?.length ?? 0})` },
-              { id: 'items', label: `Specs (${selectedAuction.specs?.length ?? 0})` },
-              { id: 'chat', label: `Chat (${selectedAuction.chatMessages?.length ?? 0})` },
-            ] as const
+              { id: 'overview' as const, label: 'Bid Room' },
+              { id: 'history' as const, label: `History (${selectedAuction.bidHistory?.length ?? 0})` },
+              { id: 'items' as const, label: `Specs (${selectedAuction.specs?.length ?? 0})` },
+              { id: 'chat' as const, label: `Chat (${selectedAuction.chatMessages?.length ?? 0})` },
+            ]
           ).map((t) => (
-            <button
+            <Button
               key={t.id}
               type="button"
               onClick={() => setRoomTab(t.id)}
-              className={`min-h-[36px] rounded-xl font-semibold transition-colors ${
-                roomTab === t.id
-                  ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900'
-                  : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-              }`}
+              sx={{
+                ...mobileFilterTabSx(roomTab === t.id),
+                minHeight: 32,
+                fontSize: 11,
+              }}
             >
               {t.label}
-            </button>
+            </Button>
           ))}
-        </div>
+        </Box>
 
-        <div className="flex-1 overflow-y-auto px-4 pt-3.5 pb-28 space-y-3.5 thin-scrollbar">
-          {/* Header KPI Card */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+        <Box
+          className="thin-scrollbar"
+          sx={{
+            flex: 1,
+            overflowY: 'auto',
+            px: 2,
+            pt: 1.75,
+            pb: 14,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 1.75,
+          }}
+        >
+          <Paper elevation={0} sx={{ ...cardSx, p: 2, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+            <Stack direction="row" alignItems="flex-start" justifyContent="space-between" spacing={1}>
+              <Box sx={{ minWidth: 0 }}>
+                <Typography className="tabular-nums" sx={{ fontSize: 12, color: 'text.secondary' }}>
                   {selectedAuction.auctionNumber} · {selectedAuction.auctionCategory} ·{' '}
                   {isForward ? 'Forward (H1)' : 'Reverse (L1)'}
                   {isPractice ? ' · Practice' : ''}
-                </div>
-                <h2 className="text-base font-bold mt-0.5 leading-snug">
+                </Typography>
+                <Typography sx={{ fontSize: 16, fontWeight: 700, mt: 0.25, lineHeight: 1.375 }}>
                   {selectedAuction.auctionName}
-                </h2>
-              </div>
-              <button
+                </Typography>
+              </Box>
+              <IconButton
                 type="button"
-                onClick={() =>
-                  onToggleMute(selectedAuction.id, !selectedAuction.muteNotifications)
-                }
+                onClick={() => onToggleMute(selectedAuction.id, !selectedAuction.muteNotifications)}
                 aria-label={
                   selectedAuction.muteNotifications
                     ? 'Unmute auction notifications'
                     : 'Mute auction notifications'
                 }
-                className="min-w-[40px] min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 shrink-0"
+                sx={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: '12px',
+                  border: 1,
+                  borderColor: MOBILE_BORDER,
+                  flexShrink: 0,
+                }}
               >
                 {selectedAuction.muteNotifications ? (
-                  <BellOff className="w-4 h-4 text-slate-400" />
+                  <BellOff style={{ ...iconSm, color: '#94a3b8' }} />
                 ) : (
-                  <Bell className="w-4 h-4 text-blue-700 dark:text-blue-400" />
+                  <Bell style={{ ...iconSm, color: '#1d4ed8' }} />
                 )}
-              </button>
-            </div>
+              </IconButton>
+            </Stack>
 
-            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 flex items-center justify-between gap-2">
-              <div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+            <Stack
+              direction="row"
+              alignItems="center"
+              justifyContent="space-between"
+              spacing={1}
+              sx={{
+                p: 1.5,
+                borderRadius: '12px',
+                bgcolor: (theme) =>
+                  theme.palette.mode === 'dark' ? 'rgba(30, 41, 59, 0.7)' : '#f8fafc',
+              }}
+            >
+              <Box>
+                <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>
                   {selectedAuction.stageLabel}
-                </div>
-                <div className="text-xs font-semibold text-blue-700 dark:text-blue-400 mt-0.5">
+                </Typography>
+                <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'primary.dark', mt: 0.25 }}>
                   {selectedAuction.basisOfAuction} · {selectedAuction.rfqQuantity}
-                </div>
-              </div>
-              <div className="text-right">
-                <div className="text-[10px] text-slate-400">Server-Synced Clock</div>
-                <span className="text-sm font-bold font-mono tabular-nums">
+                </Typography>
+              </Box>
+              <Box sx={{ textAlign: 'right' }}>
+                <Typography sx={{ fontSize: 10, color: 'text.disabled' }}>Server-Synced Clock</Typography>
+                <Typography className="font-mono tabular-nums" sx={{ fontSize: 14, fontWeight: 700 }}>
                   {isBiddingStage ? formatCountdown(remaining) : selectedAuction.stageLabel}
-                </span>
-              </div>
-            </div>
+                </Typography>
+              </Box>
+            </Stack>
 
-            {/* 3-Metric Summary */}
-            <div className="grid grid-cols-3 gap-2 pt-1 border-t border-slate-100 dark:border-slate-800 text-xs">
-              <div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">My Rank</div>
-                <div className="text-sm font-bold tabular-nums mt-0.5">
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr 1fr',
+                gap: 1,
+                pt: 0.5,
+                borderTop: 1,
+                borderColor: MOBILE_BORDER,
+                fontSize: 12,
+              }}
+            >
+              <Box>
+                <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>My Rank</Typography>
+                <Typography className="tabular-nums" sx={{ fontSize: 14, fontWeight: 700, mt: 0.25 }}>
                   {selectedAuction.currentRank ? `#${selectedAuction.currentRank}` : '—'}
-                </div>
-              </div>
-              <div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                </Typography>
+              </Box>
+              <Box>
+                <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>
                   {isForward ? 'Current H1' : 'Current L1'}
-                </div>
-                <div className="text-sm font-bold tabular-nums mt-0.5 truncate">
+                </Typography>
+                <Typography className="tabular-nums" noWrap sx={{ fontSize: 14, fontWeight: 700, mt: 0.25 }}>
                   {selectedAuction.lowestOrHighestBid !== undefined
                     ? formatMoney(selectedAuction.lowestOrHighestBid, selectedAuction.currency)
                     : selectedAuction.bestBid ?? 'Hidden'}
-                </div>
-              </div>
-              <div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">My Last Bid</div>
-                <div className="text-sm font-bold tabular-nums mt-0.5 truncate">
+                </Typography>
+              </Box>
+              <Box>
+                <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>My Last Bid</Typography>
+                <Typography className="tabular-nums" noWrap sx={{ fontSize: 14, fontWeight: 700, mt: 0.25 }}>
                   {formatMoney(selectedAuction.myLastBid, selectedAuction.currency)}
-                </div>
-              </div>
-            </div>
-          </div>
+                </Typography>
+              </Box>
+            </Box>
+          </Paper>
 
           {roomTab === 'overview' && (
             <>
-              {/* Disqualified Blocking State */}
               {disqualified && (
-                <div className="bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 rounded-2xl p-4 flex items-start gap-2.5 text-xs text-red-700 dark:text-red-300">
-                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <div>
-                    <div className="font-bold">Bid Submission Blocked</div>
-                    <p className="mt-0.5">
+                <Paper
+                  elevation={0}
+                  sx={{
+                    bgcolor: (theme) =>
+                      theme.palette.mode === 'dark' ? 'rgba(69, 10, 10, 0.4)' : '#fef2f2',
+                    border: 1,
+                    borderColor: (theme) =>
+                      theme.palette.mode === 'dark' ? '#7f1d1d' : '#fecaca',
+                    borderRadius: '16px',
+                    p: 2,
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: 1.25,
+                    fontSize: 12,
+                    color: 'error.dark',
+                  }}
+                >
+                  <AlertTriangle style={{ ...iconSm, flexShrink: 0, marginTop: 2 }} />
+                  <Box>
+                    <Typography sx={{ fontWeight: 700, fontSize: 12 }}>Bid Submission Blocked</Typography>
+                    <Typography sx={{ mt: 0.25, fontSize: 12 }}>
                       {selectedAuction.disqualifiedMessage ??
                         'Sorry, You have been disqualified for bid submission for this Auction!'}
-                    </p>
-                  </div>
-                </div>
+                    </Typography>
+                  </Box>
+                </Paper>
               )}
 
-              {/* T&C Required Blocking Gate */}
               {!disqualified && isBiddingStage && termsPending && (
-                <div className="bg-amber-50/90 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800 rounded-2xl p-4 space-y-3">
-                  <div className="flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-200">
-                    <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-amber-700 dark:text-amber-400" />
-                    <div>
-                      <div className="font-bold">Terms & Conditions Acceptance Required</div>
-                      <p className="mt-0.5 text-amber-800 dark:text-amber-300">
+                <Paper
+                  elevation={0}
+                  sx={{
+                    bgcolor: (theme) =>
+                      theme.palette.mode === 'dark'
+                        ? 'rgba(69, 26, 3, 0.35)'
+                        : 'rgba(255, 251, 235, 0.9)',
+                    border: 1,
+                    borderColor: (theme) =>
+                      theme.palette.mode === 'dark' ? '#92400e' : '#fde68a',
+                    borderRadius: '16px',
+                    p: 2,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 1.5,
+                  }}
+                >
+                  <Stack direction="row" alignItems="flex-start" spacing={1.25} sx={{ fontSize: 12 }}>
+                    <ShieldCheck
+                      style={{ ...iconSm, flexShrink: 0, marginTop: 2, color: '#b45309' }}
+                    />
+                    <Box>
+                      <Typography sx={{ fontWeight: 700, fontSize: 12 }}>
+                        Terms & Conditions Acceptance Required
+                      </Typography>
+                      <Typography sx={{ mt: 0.25, fontSize: 12, color: 'warning.dark' }}>
                         Accept auction terms (tc_status = 20) before placing your{' '}
                         {selectedAuction.stageCode === 30 ? 'Qualifying Bid' : 'live bid'}.
-                      </p>
-                    </div>
-                  </div>
-                  <button
+                      </Typography>
+                    </Box>
+                  </Stack>
+                  <Button
                     type="button"
                     onClick={() => setShowTermsModal(true)}
-                    className="w-full min-h-[46px] rounded-xl bg-blue-700 text-white text-xs font-semibold"
+                    sx={{ ...primaryBtnSx, width: '100%', minHeight: 46 }}
                   >
                     Review & Accept T&C
-                  </button>
-                </div>
+                  </Button>
+                </Paper>
               )}
 
-              {/* Active Bid Form (when T&C Accepted & Stage is 30 or 50) */}
               {!disqualified && !termsPending && isBiddingStage && (
-                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-slate-900 dark:text-slate-100">
+                <Paper elevation={0} sx={{ ...cardSx, p: 2, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                  <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ fontSize: 12 }}>
+                    <Typography sx={{ fontWeight: 700 }}>
                       {isDutch
                         ? 'Dutch Ongoing Offer'
                         : isKnockOut
-                        ? 'Knock Out Interval Offer'
-                        : selectedAuction.stageCode === 30
-                        ? 'Qualifying Bid (QB)'
-                        : 'Live Auction Bid'}
-                    </span>
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                          ? 'Knock Out Interval Offer'
+                          : selectedAuction.stageCode === 30
+                            ? 'Qualifying Bid (QB)'
+                            : 'Live Auction Bid'}
+                    </Typography>
+                    <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>
                       {selectedAuction.stageCode === 30 ? 'Stage 30' : 'Stage 50'}
-                    </span>
-                  </div>
+                    </Typography>
+                  </Stack>
 
                   {isDutch ? (
-                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 space-y-1">
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                    <Box
+                      sx={{
+                        p: 1.5,
+                        borderRadius: '12px',
+                        bgcolor: (theme) =>
+                          theme.palette.mode === 'dark' ? 'rgba(30, 41, 59, 0.7)' : '#f8fafc',
+                      }}
+                    >
+                      <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>
                         Current Dutch Price (Accept closes lot immediately)
-                      </div>
-                      <div className="text-lg font-bold tabular-nums">
+                      </Typography>
+                      <Typography className="tabular-nums" sx={{ fontSize: 18, fontWeight: 700 }}>
                         {formatMoney(
                           selectedAuction.dutchOngoingPrice ?? selectedAuction.lowestOrHighestBid,
                           selectedAuction.currency
                         )}
-                      </div>
-                    </div>
+                      </Typography>
+                    </Box>
                   ) : isKnockOut ? (
-                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 space-y-1">
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                    <Box
+                      sx={{
+                        p: 1.5,
+                        borderRadius: '12px',
+                        bgcolor: (theme) =>
+                          theme.palette.mode === 'dark' ? 'rgba(30, 41, 59, 0.7)' : '#f8fafc',
+                      }}
+                    >
+                      <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>
                         Current Knock Out Bid Amount
-                      </div>
-                      <div className="text-lg font-bold tabular-nums">
+                      </Typography>
+                      <Typography className="tabular-nums" sx={{ fontSize: 18, fontWeight: 700 }}>
                         {formatMoney(
                           selectedAuction.koOngoingPrice ?? selectedAuction.lowestOrHighestBid,
                           selectedAuction.currency
                         )}
-                      </div>
-                    </div>
+                      </Typography>
+                    </Box>
                   ) : isItemize && selectedAuction.items && selectedAuction.items.length > 0 ? (
-                    <div className="space-y-2.5">
+                    <Stack spacing={1.25}>
                       {selectedAuction.items.map((item) => (
-                        <div
+                        <Box
                           key={item.mappingId}
-                          className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 space-y-2 text-xs"
+                          sx={{
+                            p: 1.5,
+                            borderRadius: '12px',
+                            bgcolor: (theme) =>
+                              theme.palette.mode === 'dark' ? 'rgba(30, 41, 59, 0.6)' : '#f8fafc',
+                            border: 1,
+                            borderColor: MOBILE_BORDER,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 1,
+                            fontSize: 12,
+                          }}
                         >
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <div className="font-semibold truncate">{item.itemName}</div>
-                              <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                          <Stack direction="row" alignItems="flex-start" justifyContent="space-between" spacing={1}>
+                            <Box sx={{ minWidth: 0 }}>
+                              <Typography noWrap sx={{ fontWeight: 600, fontSize: 12 }}>
+                                {item.itemName}
+                              </Typography>
+                              <Typography className="tabular-nums" sx={{ fontSize: 11, color: 'text.secondary' }}>
                                 {item.qty} {item.uom} · Best{' '}
                                 {formatMoney(item.currentBestRate, selectedAuction.currency)}
-                              </div>
-                            </div>
-                            <span className="text-[11px] font-bold text-blue-700 dark:text-blue-400 shrink-0 tabular-nums">
+                              </Typography>
+                            </Box>
+                            <Typography
+                              className="tabular-nums"
+                              sx={{ fontSize: 11, fontWeight: 700, color: 'primary.dark', flexShrink: 0 }}
+                            >
                               {item.myRank ? `Rank #${item.myRank}` : 'Unranked'}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <input
+                            </Typography>
+                          </Stack>
+                          <Stack direction="row" alignItems="center" spacing={1}>
+                            <TextField
+                              fullWidth
                               type="number"
                               value={itemRateDrafts[item.mappingId] ?? ''}
                               onChange={(e) =>
@@ -660,306 +844,446 @@ export const AuctionMobile: React.FC<AuctionMobileProps> = ({
                                 }))
                               }
                               placeholder={`Unit rate (${selectedAuction.currency})`}
-                              className="flex-1 h-10 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs tabular-nums"
+                              className="tabular-nums"
+                              slotProps={{
+                                input: {
+                                  sx: {
+                                    height: 40,
+                                    borderRadius: '12px',
+                                    fontSize: 12,
+                                    bgcolor: 'background.paper',
+                                  },
+                                },
+                              }}
                             />
-                            <span className="text-[11px] text-slate-500 dark:text-slate-400 shrink-0 tabular-nums">
+                            <Typography
+                              className="tabular-nums"
+                              sx={{ fontSize: 11, color: 'text.secondary', flexShrink: 0 }}
+                            >
                               /{item.uom}
-                            </span>
-                          </div>
-                        </div>
+                            </Typography>
+                          </Stack>
+                        </Box>
                       ))}
-                      <div className="flex items-center justify-between text-xs pt-1 px-1 tabular-nums">
-                        <span className="text-slate-500 dark:text-slate-400">Landed Lot Total</span>
-                        <span className="text-sm font-bold">
+                      <Stack
+                        direction="row"
+                        alignItems="center"
+                        justifyContent="space-between"
+                        className="tabular-nums"
+                        sx={{ fontSize: 12, pt: 0.5, px: 0.5 }}
+                      >
+                        <Typography sx={{ color: 'text.secondary', fontSize: 12 }}>Landed Lot Total</Typography>
+                        <Typography sx={{ fontSize: 14, fontWeight: 700 }}>
                           {formatMoney(itemizeTotal, selectedAuction.currency)}
-                        </span>
-                      </div>
-                    </div>
+                        </Typography>
+                      </Stack>
+                    </Stack>
                   ) : (
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between text-xs">
-                        <label className="font-semibold">
+                    <Stack spacing={1}>
+                      <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ fontSize: 12 }}>
+                        <Typography component="label" sx={{ fontWeight: 600, fontSize: 12 }}>
                           Enter {selectedAuction.stageCode === 30 ? 'Qualifying' : 'Unit'} Bid (
                           {selectedAuction.currency})
-                        </label>
+                        </Typography>
                         {selectedAuction.lowestOrHighestBid !== undefined &&
                           selectedAuction.lowestOrHighestBid !== null && (
-                            <button
+                            <Button
                               type="button"
                               onClick={handleQuickStep}
-                              className="text-xs font-semibold text-blue-700 dark:text-blue-400"
+                              sx={{
+                                fontSize: 12,
+                                fontWeight: 600,
+                                color: 'primary.dark',
+                                textTransform: 'none',
+                                minWidth: 0,
+                                p: 0,
+                              }}
                             >
                               Quick Bid ({isForward ? '+' : '-'}
                               {selectedAuction.minStep ?? 1})
-                            </button>
+                            </Button>
                           )}
-                      </div>
-                      <input
+                      </Stack>
+                      <TextField
+                        fullWidth
                         type="number"
                         value={bidAmount}
                         onChange={(e) => {
                           setBidAmount(e.target.value);
                           setBidError(null);
                         }}
-                        placeholder={
-                          isForward ? 'Must be higher than H1' : 'Must be lower than L1'
-                        }
-                        className="w-full h-11 px-3 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 tabular-nums"
+                        placeholder={isForward ? 'Must be higher than H1' : 'Must be lower than L1'}
+                        className="tabular-nums"
+                        slotProps={{
+                          input: {
+                            sx: {
+                              height: 44,
+                              borderRadius: '12px',
+                              fontSize: 14,
+                              bgcolor: (theme) =>
+                                theme.palette.mode === 'dark' ? '#1e293b' : '#f8fafc',
+                            },
+                          },
+                        }}
                       />
-                    </div>
+                    </Stack>
                   )}
 
                   {bidError && (
-                    <div className="p-2.5 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-xs font-medium">
+                    <Box
+                      sx={{
+                        p: 1.25,
+                        borderRadius: '12px',
+                        bgcolor: (theme) =>
+                          theme.palette.mode === 'dark' ? 'rgba(69, 10, 10, 0.4)' : '#fef2f2',
+                        color: 'error.dark',
+                        fontSize: 12,
+                        fontWeight: 500,
+                      }}
+                    >
                       {bidError}
-                    </div>
+                    </Box>
                   )}
 
-                  <button
-                    type="button"
-                    onClick={handlePlaceBid}
-                    className="w-full min-h-[48px] rounded-xl bg-blue-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5"
-                  >
-                    <CheckCircle2 className="w-4 h-4" />
+                  <Button type="button" onClick={handlePlaceBid} sx={{ ...primaryBtnSx, width: '100%', minHeight: 48 }}>
+                    <CheckCircle2 style={iconSm} />
                     {isDutch
                       ? 'Accept Dutch Price'
                       : isKnockOut
-                      ? 'Accept Knock Out Bid'
-                      : selectedAuction.stageCode === 30
-                      ? 'Submit Qualifying Bid'
-                      : 'Submit Bid'}
-                  </button>
-                </div>
+                        ? 'Accept Knock Out Bid'
+                        : selectedAuction.stageCode === 30
+                          ? 'Submit Qualifying Bid'
+                          : 'Submit Bid'}
+                  </Button>
+                </Paper>
               )}
 
-              {/* Pending Sequential Auction Lots */}
               {selectedAuction.pendingSequences && selectedAuction.pendingSequences.length > 0 && (
-                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-2.5">
-                  <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                <Paper elevation={0} sx={{ ...cardSx, p: 2, display: 'flex', flexDirection: 'column', gap: 1.25 }}>
+                  <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary' }}>
                     Sequential Auction Schedule
-                  </div>
-                  <div className="space-y-2">
+                  </Typography>
+                  <Stack spacing={1}>
                     {selectedAuction.pendingSequences.map((seq) => (
-                      <div
+                      <Stack
                         key={seq.sequenceNo}
-                        className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between gap-2 text-xs"
+                        direction="row"
+                        alignItems="center"
+                        justifyContent="space-between"
+                        spacing={1}
+                        sx={{
+                          p: 1.25,
+                          borderRadius: '12px',
+                          bgcolor: (theme) =>
+                            theme.palette.mode === 'dark' ? 'rgba(30, 41, 59, 0.6)' : '#f8fafc',
+                          fontSize: 12,
+                        }}
                       >
-                        <div className="min-w-0">
-                          <div className="font-semibold truncate">
+                        <Box sx={{ minWidth: 0 }}>
+                          <Typography noWrap sx={{ fontWeight: 600, fontSize: 12 }}>
                             Seq {seq.sequenceNo} · {seq.itemName}
-                          </div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                          </Typography>
+                          <Typography className="tabular-nums" sx={{ fontSize: 11, color: 'text.secondary' }}>
                             {seq.qtyDisplay} · {seq.windowText}
-                          </div>
-                        </div>
-                        <span
-                          className={`text-[11px] font-semibold shrink-0 ${
-                            seq.stage === 20
-                              ? 'text-emerald-700 dark:text-emerald-400'
-                              : seq.stage === 30
-                              ? 'text-slate-400'
-                              : 'text-amber-700 dark:text-amber-400'
-                          }`}
+                          </Typography>
+                        </Box>
+                        <Typography
+                          sx={{
+                            fontSize: 11,
+                            fontWeight: 600,
+                            flexShrink: 0,
+                            color:
+                              seq.stage === 20
+                                ? 'success.dark'
+                                : seq.stage === 30
+                                  ? 'text.disabled'
+                                  : 'warning.dark',
+                          }}
                         >
                           {seq.stage === 20 ? 'Ongoing' : seq.stage === 30 ? 'Done' : 'Pending'}
-                        </span>
-                      </div>
+                        </Typography>
+                      </Stack>
                     ))}
-                  </div>
-                </div>
+                  </Stack>
+                </Paper>
               )}
 
-              {/* Metadata & Windows */}
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 grid grid-cols-2 gap-3 text-xs">
-                <div>
-                  <div className="text-slate-500 dark:text-slate-400">Inquiry RFQ</div>
-                  <div className="font-semibold tabular-nums mt-0.5">
+              <Paper
+                elevation={0}
+                sx={{
+                  ...cardSx,
+                  p: 2,
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr',
+                  gap: 1.5,
+                  fontSize: 12,
+                }}
+              >
+                <Box>
+                  <Typography sx={{ color: 'text.secondary', fontSize: 12 }}>Inquiry RFQ</Typography>
+                  <Typography className="tabular-nums" sx={{ fontWeight: 600, mt: 0.25, fontSize: 12 }}>
                     {selectedAuction.inquiryRfqNumber}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-slate-500 dark:text-slate-400">R2A Auction</div>
-                  <div className="font-medium mt-0.5">{selectedAuction.r2aAuction}</div>
-                </div>
+                  </Typography>
+                </Box>
+                <Box>
+                  <Typography sx={{ color: 'text.secondary', fontSize: 12 }}>R2A Auction</Typography>
+                  <Typography sx={{ fontWeight: 500, mt: 0.25, fontSize: 12 }}>
+                    {selectedAuction.r2aAuction}
+                  </Typography>
+                </Box>
                 {selectedAuction.auctionStartDate && (
-                  <div className="col-span-2">
-                    <div className="text-slate-500 dark:text-slate-400">Auction Window</div>
-                    <div className="font-medium tabular-nums mt-0.5">
+                  <Box sx={{ gridColumn: '1 / -1' }}>
+                    <Typography sx={{ color: 'text.secondary', fontSize: 12 }}>Auction Window</Typography>
+                    <Typography className="tabular-nums" sx={{ fontWeight: 500, mt: 0.25, fontSize: 12 }}>
                       {selectedAuction.auctionStartDate} — {selectedAuction.auctionEndDate}
-                    </div>
-                  </div>
+                    </Typography>
+                  </Box>
                 )}
-              </div>
+              </Paper>
             </>
           )}
 
           {roomTab === 'history' && (
-            <div className="space-y-2.5">
+            <Stack spacing={1.25}>
               {(selectedAuction.bidHistory ?? []).length === 0 ? (
-                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 text-center space-y-2">
-                  <History className="w-6 h-6 text-slate-400 mx-auto" />
-                  <div className="text-xs text-slate-500 dark:text-slate-400">
+                <Paper
+                  elevation={0}
+                  sx={{
+                    ...cardSx,
+                    p: 3,
+                    textAlign: 'center',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 1,
+                    alignItems: 'center',
+                  }}
+                >
+                  <History style={{ ...iconMd, width: 24, height: 24, color: '#94a3b8' }} />
+                  <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
                     No bids placed by your account yet.
-                  </div>
-                </div>
+                  </Typography>
+                </Paper>
               ) : (
                 selectedAuction.bidHistory!.map((bh) => (
-                  <div
+                  <Paper
                     key={bh.id}
-                    className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 space-y-1 text-xs"
+                    elevation={0}
+                    sx={{ ...cardSx, p: 1.75, display: 'flex', flexDirection: 'column', gap: 0.5, fontSize: 12 }}
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold tabular-nums">
+                    <Stack direction="row" alignItems="center" justifyContent="space-between">
+                      <Typography className="tabular-nums" sx={{ fontWeight: 700, fontSize: 12 }}>
                         {formatMoney(bh.amount, bh.currency)}
-                      </span>
-                      <span className="text-[11px] font-semibold text-blue-700 dark:text-blue-400">
+                      </Typography>
+                      <Typography sx={{ fontSize: 11, fontWeight: 600, color: 'primary.dark' }}>
                         {bh.rankAfterBid ? `Rank #${bh.rankAfterBid}` : bh.status}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                      </Typography>
+                    </Stack>
+                    <Stack
+                      direction="row"
+                      alignItems="center"
+                      justifyContent="space-between"
+                      className="tabular-nums"
+                      sx={{ fontSize: 11, color: 'text.secondary' }}
+                    >
                       <span>
                         {bh.bidType} · {bh.bidCategory}
                       </span>
                       <span>{bh.submittedAt}</span>
-                    </div>
-                  </div>
+                    </Stack>
+                  </Paper>
                 ))
               )}
-            </div>
+            </Stack>
           )}
 
           {roomTab === 'items' && (
-            <div className="space-y-3">
+            <Stack spacing={1.5}>
               {selectedAuction.items && selectedAuction.items.length > 0 && (
-                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-2.5">
-                  <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                <Paper elevation={0} sx={{ ...cardSx, p: 2, display: 'flex', flexDirection: 'column', gap: 1.25 }}>
+                  <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary' }}>
                     Item Rank Breakdown
-                  </div>
+                  </Typography>
                   {selectedAuction.items.map((item) => (
-                    <div
+                    <Stack
                       key={item.mappingId}
-                      className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between gap-2 text-xs"
+                      direction="row"
+                      alignItems="center"
+                      justifyContent="space-between"
+                      spacing={1}
+                      sx={{
+                        p: 1.25,
+                        borderRadius: '12px',
+                        bgcolor: (theme) =>
+                          theme.palette.mode === 'dark' ? 'rgba(30, 41, 59, 0.6)' : '#f8fafc',
+                        fontSize: 12,
+                      }}
                     >
-                      <div className="min-w-0">
-                        <div className="font-semibold truncate">{item.itemName}</div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                      <Box sx={{ minWidth: 0 }}>
+                        <Typography noWrap sx={{ fontWeight: 600, fontSize: 12 }}>
+                          {item.itemName}
+                        </Typography>
+                        <Typography className="tabular-nums" sx={{ fontSize: 11, color: 'text.secondary' }}>
                           {item.materialCode} · {item.qty} {item.uom}
-                        </div>
-                      </div>
-                      <div className="text-right shrink-0 tabular-nums">
-                        <div className="font-bold">
+                        </Typography>
+                      </Box>
+                      <Box className="tabular-nums" sx={{ textAlign: 'right', flexShrink: 0 }}>
+                        <Typography sx={{ fontWeight: 700, fontSize: 12 }}>
                           {formatMoney(item.myRate ?? item.currentBestRate, selectedAuction.currency)}
-                        </div>
-                        <div className="text-[11px] text-blue-700 dark:text-blue-400">
+                        </Typography>
+                        <Typography sx={{ fontSize: 11, color: 'primary.dark' }}>
                           Rank #{item.myRank ?? '—'}
-                        </div>
-                      </div>
-                    </div>
+                        </Typography>
+                      </Box>
+                    </Stack>
                   ))}
-                </div>
+                </Paper>
               )}
 
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-2.5">
-                <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              <Paper elevation={0} sx={{ ...cardSx, p: 2, display: 'flex', flexDirection: 'column', gap: 1.25 }}>
+                <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary' }}>
                   Specifications & Attachments
-                </div>
+                </Typography>
                 {(selectedAuction.specs ?? []).length === 0 ? (
-                  <div className="text-xs text-slate-500 dark:text-slate-400">
+                  <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
                     No specification documents attached.
-                  </div>
+                  </Typography>
                 ) : (
                   selectedAuction.specs!.map((spec) => (
-                    <button
+                    <Button
                       key={spec.fileId}
                       type="button"
                       onClick={() => onNotify(`Downloading ${spec.fileName}`)}
-                      className="w-full min-h-[44px] px-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between gap-2 text-xs font-medium"
+                      sx={{
+                        width: '100%',
+                        minHeight: 44,
+                        px: 1.5,
+                        borderRadius: '12px',
+                        bgcolor: (theme) =>
+                          theme.palette.mode === 'dark' ? 'rgba(30, 41, 59, 0.6)' : '#f8fafc',
+                        justifyContent: 'space-between',
+                        fontSize: 12,
+                        fontWeight: 500,
+                        textTransform: 'none',
+                        color: 'text.primary',
+                      }}
                     >
-                      <span className="flex items-center gap-2 truncate">
-                        <FileText className="w-4 h-4 text-blue-700 dark:text-blue-400 shrink-0" />
-                        <span className="truncate">{spec.fileName}</span>
-                      </span>
-                      <Download className="w-4 h-4 text-slate-400 shrink-0" />
-                    </button>
+                      <Stack direction="row" alignItems="center" spacing={1} sx={{ minWidth: 0 }}>
+                        <FileText style={{ ...iconSm, color: '#1d4ed8', flexShrink: 0 }} />
+                        <Typography noWrap sx={{ fontSize: 12, fontWeight: 500 }}>
+                          {spec.fileName}
+                        </Typography>
+                      </Stack>
+                      <Download style={{ ...iconSm, color: '#94a3b8', flexShrink: 0 }} />
+                    </Button>
                   ))
                 )}
 
-                <button
+                <Button
                   type="button"
                   onClick={() => setShowTermsModal(true)}
-                  className="w-full min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold mt-1"
+                  sx={{
+                    width: '100%',
+                    minHeight: 40,
+                    borderRadius: '12px',
+                    border: 1,
+                    borderColor: MOBILE_BORDER,
+                    fontSize: 12,
+                    fontWeight: 600,
+                    textTransform: 'none',
+                    color: 'text.primary',
+                    mt: 0.5,
+                  }}
                 >
                   View Auction Terms & Conditions
-                </button>
-              </div>
-            </div>
+                </Button>
+              </Paper>
+            </Stack>
           )}
 
           {roomTab === 'chat' && (
-            <div className="space-y-3">
-              <div className="grid grid-cols-2 p-1 rounded-xl bg-slate-200/70 dark:bg-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setChatType(10)}
-                  className={`min-h-[36px] rounded-lg text-xs font-semibold ${
-                    chatType === 10
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
-                      : 'text-slate-500'
-                  }`}
-                >
+            <Stack spacing={1.5}>
+              <Box sx={segmentTrackSx}>
+                <Button type="button" onClick={() => setChatType(10)} sx={segmentBtnSx(chatType === 10)}>
                   1:1 Buyer Chat
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setChatType(20)}
-                  className={`min-h-[36px] rounded-lg text-xs font-semibold ${
-                    chatType === 20
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
-                      : 'text-slate-500'
-                  }`}
-                >
+                </Button>
+                <Button type="button" onClick={() => setChatType(20)} sx={segmentBtnSx(chatType === 20)}>
                   Broadcast Log
-                </button>
-              </div>
+                </Button>
+              </Box>
 
-              <div className="space-y-2">
-                {(selectedAuction.chatMessages ?? []).filter((m) => m.chatType === chatType).length ===
-                0 ? (
-                  <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 text-center space-y-1.5 text-xs text-slate-500 dark:text-slate-400">
-                    <MessageSquare className="w-5 h-5 mx-auto text-slate-400" />
-                    <div>No messages in this channel yet.</div>
-                  </div>
+              <Stack spacing={1}>
+                {(selectedAuction.chatMessages ?? []).filter((m) => m.chatType === chatType).length === 0 ? (
+                  <Paper
+                    elevation={0}
+                    sx={{
+                      ...cardSx,
+                      p: 3,
+                      textAlign: 'center',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 0.75,
+                      alignItems: 'center',
+                      fontSize: 12,
+                      color: 'text.secondary',
+                    }}
+                  >
+                    <MessageSquare style={{ ...iconMd, color: '#94a3b8' }} />
+                    <Box>No messages in this channel yet.</Box>
+                  </Paper>
                 ) : (
                   (selectedAuction.chatMessages ?? [])
                     .filter((m) => m.chatType === chatType)
                     .map((msg) => (
-                      <div
+                      <Box
                         key={msg.id}
-                        className={`p-3 rounded-2xl text-xs space-y-1 ${
-                          msg.isSelf
-                            ? 'bg-blue-700 text-white ml-6'
-                            : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 mr-6'
-                        }`}
+                        sx={{
+                          p: 1.5,
+                          borderRadius: '16px',
+                          fontSize: 12,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 0.5,
+                          ...(msg.isSelf
+                            ? { bgcolor: 'primary.dark', color: '#fff', ml: 3 }
+                            : { ...cardSx, mr: 3 }),
+                        }}
                       >
-                        <div className="flex items-center justify-between gap-2 text-[10px] opacity-80">
-                          <span className="font-semibold">{msg.sender}</span>
-                          <span className="tabular-nums">{msg.timestamp}</span>
-                        </div>
-                        <p className="leading-relaxed">{msg.message}</p>
-                      </div>
+                        <Stack
+                          direction="row"
+                          alignItems="center"
+                          justifyContent="space-between"
+                          spacing={1}
+                          sx={{ fontSize: 10, opacity: 0.8 }}
+                        >
+                          <Typography sx={{ fontWeight: 600, fontSize: 10 }}>{msg.sender}</Typography>
+                          <Typography className="tabular-nums" sx={{ fontSize: 10 }}>
+                            {msg.timestamp}
+                          </Typography>
+                        </Stack>
+                        <Typography sx={{ lineHeight: 1.6, fontSize: 12 }}>{msg.message}</Typography>
+                      </Box>
                     ))
                 )}
-              </div>
+              </Stack>
 
-              <div className="flex items-center gap-2 pt-1">
-                <input
-                  type="text"
+              <Stack direction="row" alignItems="center" spacing={1} sx={{ pt: 0.5 }}>
+                <TextField
+                  fullWidth
                   value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}
                   placeholder="Message buyer..."
-                  className="flex-1 h-11 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs"
+                  slotProps={{
+                    input: {
+                      sx: {
+                        height: 44,
+                        borderRadius: '12px',
+                        fontSize: 12,
+                        bgcolor: 'background.paper',
+                      },
+                    },
+                  }}
                 />
-                <button
+                <IconButton
                   type="button"
                   onClick={async () => {
                     if (!chatInput.trim()) return;
@@ -967,127 +1291,233 @@ export const AuctionMobile: React.FC<AuctionMobileProps> = ({
                     setChatInput('');
                   }}
                   aria-label="Send chat message"
-                  className="min-w-[44px] min-h-[44px] rounded-xl bg-blue-700 text-white flex items-center justify-center shrink-0"
+                  sx={{
+                    width: 44,
+                    height: 44,
+                    borderRadius: '12px',
+                    bgcolor: 'primary.main',
+                    color: '#fff',
+                    flexShrink: 0,
+                    boxShadow: 'none',
+                    '&:hover': { bgcolor: 'primary.dark', boxShadow: 'none' },
+                  }}
                 >
-                  <Send className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
+                  <Send style={iconSm} />
+                </IconButton>
+              </Stack>
+            </Stack>
           )}
-        </div>
+        </Box>
 
-        {/* Terms & Conditions Modal */}
         {showTermsModal && (
-          <div className="absolute inset-0 z-50 bg-slate-950/55 backdrop-blur-[2px] flex items-end justify-center">
-            <div className="w-full max-h-[80%] bg-white dark:bg-slate-900 rounded-t-[26px] border-t border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col">
-              <div className="px-4 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                <div className="text-sm font-bold">Auction Terms & Conditions</div>
-                <button
+          <Box
+            sx={{
+              ...SHELL_OVERLAY_SX,
+              bgcolor: 'rgba(2, 6, 23, 0.55)',
+              backdropFilter: 'blur(2px)',
+              justifyContent: 'center',
+            }}
+          >
+            <Paper
+              elevation={8}
+              sx={{
+                width: '100%',
+                maxHeight: '80%',
+                bgcolor: 'background.paper',
+                borderTopLeftRadius: '26px',
+                borderTopRightRadius: '26px',
+                borderTop: 1,
+                borderColor: MOBILE_BORDER,
+                display: 'flex',
+                flexDirection: 'column',
+              }}
+            >
+              <Stack
+                direction="row"
+                alignItems="center"
+                justifyContent="space-between"
+                sx={{ px: 2, py: 1.75, borderBottom: 1, borderColor: MOBILE_BORDER }}
+              >
+                <Typography sx={{ fontSize: 14, fontWeight: 700 }}>Auction Terms & Conditions</Typography>
+                <IconButton
                   type="button"
                   onClick={() => setShowTermsModal(false)}
                   aria-label="Close terms"
-                  className="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-400"
+                  sx={{ width: 44, height: 44, color: 'text.secondary' }}
                 >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-              <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-3 text-xs text-slate-600 dark:text-slate-300 thin-scrollbar leading-relaxed">
-                <p>
+                  <X style={iconSm} />
+                </IconButton>
+              </Stack>
+              <Box
+                className="thin-scrollbar"
+                sx={{
+                  flex: 1,
+                  overflowY: 'auto',
+                  px: 2,
+                  py: 1.75,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 1.5,
+                  fontSize: 12,
+                  color: 'text.secondary',
+                  lineHeight: 1.6,
+                }}
+              >
+                <Typography sx={{ fontSize: 12 }}>
                   {selectedAuction.termsHtml ??
                     'By participating in this electronic auction, the vendor agrees to maintain strict price validity, comply with all technical specifications, and honor the final awarded quantity and delivery schedule.'}
-                </p>
+                </Typography>
                 {(selectedAuction.specs ?? []).length > 0 && (
-                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
-                    <div className="text-[11px] font-semibold text-slate-500">Attached Specs</div>
+                  <Stack spacing={0.75} sx={{ pt: 1, borderTop: 1, borderColor: MOBILE_BORDER }}>
+                    <Typography sx={{ fontSize: 11, fontWeight: 600, color: 'text.secondary' }}>
+                      Attached Specs
+                    </Typography>
                     {selectedAuction.specs!.map((s) => (
-                      <div key={s.fileId} className="text-blue-700 dark:text-blue-400 font-medium">
+                      <Typography key={s.fileId} sx={{ color: 'primary.dark', fontWeight: 500, fontSize: 12 }}>
                         {s.fileName}
-                      </div>
+                      </Typography>
                     ))}
-                  </div>
+                  </Stack>
                 )}
-              </div>
-              <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-800 grid grid-cols-2 gap-2.5">
-                <button
+              </Box>
+              <Box
+                sx={{
+                  px: 2,
+                  py: 1.5,
+                  borderTop: 1,
+                  borderColor: MOBILE_BORDER,
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr',
+                  gap: 1.25,
+                }}
+              >
+                <Button
                   type="button"
                   onClick={() => setShowTermsModal(false)}
-                  className="min-h-[46px] rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold"
+                  sx={{
+                    minHeight: 46,
+                    borderRadius: '12px',
+                    border: 1,
+                    borderColor: MOBILE_BORDER,
+                    fontSize: 12,
+                    fontWeight: 600,
+                    textTransform: 'none',
+                    color: 'text.primary',
+                  }}
                 >
                   Close
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   onClick={async () => {
                     await onAcceptTerms(selectedAuction.id);
                     setShowTermsModal(false);
                   }}
-                  className="min-h-[46px] rounded-xl bg-blue-700 text-white text-xs font-semibold"
+                  sx={{ ...primaryBtnSx, minHeight: 46 }}
                 >
                   {selectedAuction.tcStatus === 20 ? 'Already Accepted' : 'Accept T&C'}
-                </button>
-              </div>
-            </div>
-          </div>
+                </Button>
+              </Box>
+            </Paper>
+          </Box>
         )}
-      </div>
+      </Box>
     );
   }
 
   return (
-    <div className="relative flex-1 flex flex-col min-h-0">
-      {/* Top Controls */}
-      <div className="shrink-0 px-4 pt-3 pb-2.5 space-y-2.5 border-b border-slate-200 dark:border-slate-800">
-        <div className="grid grid-cols-2 p-1 rounded-xl bg-slate-200/70 dark:bg-slate-800">
+    <Box sx={{ position: 'relative', flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+      <Stack spacing={1.25} sx={{ flexShrink: 0, px: 2, pt: 1.5, pb: 1.25, borderBottom: 1, borderColor: MOBILE_BORDER }}>
+        <Box sx={segmentTrackSx}>
           {(['ongoing', 'completed'] as const).map((tab) => (
-            <button
+            <Button
               key={tab}
               type="button"
               onClick={() => setActiveTab(tab)}
-              className={`min-h-[38px] rounded-lg text-xs font-semibold capitalize transition-colors ${
-                activeTab === tab
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400'
-              }`}
+              sx={{ ...segmentBtnSx(activeTab === tab), textTransform: 'capitalize' }}
             >
               {tab} Auction
-            </button>
+            </Button>
           ))}
-        </div>
+        </Box>
 
-        <div className="flex items-center gap-2">
-          <button
+        <Stack direction="row" alignItems="center" spacing={1}>
+          <Button
             type="button"
             onClick={() => setShowDateSheet(true)}
             aria-label="Edit auction date range"
-            className={`flex-1 min-w-0 min-h-[44px] px-3 rounded-xl border flex items-center gap-2 text-xs tabular-nums text-left transition-colors ${
-              filters.dateRange !== DEFAULT_AUCTION_FILTERS.dateRange
-                ? 'border-blue-600 bg-blue-50/70 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 font-semibold'
-                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
-            }`}
+            className="tabular-nums"
+            sx={{
+              flex: 1,
+              minWidth: 0,
+              minHeight: 44,
+              px: 1.5,
+              borderRadius: '12px',
+              border: 1,
+              justifyContent: 'flex-start',
+              gap: 1,
+              fontSize: 12,
+              textTransform: 'none',
+              textAlign: 'left',
+              ...(filters.dateRange !== DEFAULT_AUCTION_FILTERS.dateRange
+                ? {
+                    borderColor: 'primary.main',
+                    bgcolor: (theme) =>
+                      theme.palette.mode === 'dark'
+                        ? 'rgba(23, 37, 84, 0.4)'
+                        : 'rgba(239, 246, 255, 0.7)',
+                    color: 'primary.dark',
+                    fontWeight: 600,
+                  }
+                : {
+                    bgcolor: 'background.paper',
+                    borderColor: MOBILE_BORDER,
+                    color: 'text.primary',
+                  }),
+            }}
           >
-            <Calendar className="w-3.5 h-3.5 text-blue-700 dark:text-blue-400 shrink-0" />
-            <span className="truncate">
+            <Calendar style={{ ...iconXs, color: '#1d4ed8', flexShrink: 0 }} />
+            <Typography noWrap sx={{ fontSize: 12 }}>
               {filters.dateRange === 'DD/MM/YYYY - DD/MM/YYYY'
                 ? 'All Dates (Tap to select)'
                 : filters.dateRange}
-            </span>
-          </button>
-          <button
+            </Typography>
+          </Button>
+          <Button
             type="button"
             onClick={() => {
               setDraftFilters(filters);
               setShowFilterSheet(true);
             }}
-            className={`min-h-[44px] px-3 rounded-xl border text-xs font-semibold flex items-center gap-1.5 shrink-0 ${
-              activeFilterCount > 0
-                ? 'bg-blue-700 text-white border-blue-700'
-                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
-            }`}
+            sx={{
+              minHeight: 44,
+              px: 1.5,
+              borderRadius: '12px',
+              border: 1,
+              fontSize: 12,
+              fontWeight: 600,
+              textTransform: 'none',
+              gap: 0.75,
+              flexShrink: 0,
+              ...(activeFilterCount > 0
+                ? {
+                    bgcolor: 'primary.main',
+                    color: '#fff',
+                    borderColor: 'primary.main',
+                    boxShadow: 'none',
+                    '&:hover': { bgcolor: 'primary.dark', boxShadow: 'none' },
+                  }
+                : {
+                    bgcolor: 'background.paper',
+                    borderColor: MOBILE_BORDER,
+                    color: 'text.primary',
+                  }),
+            }}
           >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <SlidersHorizontal style={iconXs} />
             Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
-          </button>
-          <button
+          </Button>
+          <IconButton
             type="button"
             onClick={() => {
               if (onSyncAuctions) {
@@ -1097,132 +1527,183 @@ export const AuctionMobile: React.FC<AuctionMobileProps> = ({
               }
             }}
             aria-label="Refresh auctions"
-            className="min-w-[44px] min-h-[44px] rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-center shrink-0"
+            sx={{
+              width: 44,
+              height: 44,
+              borderRadius: '12px',
+              bgcolor: 'background.paper',
+              border: 1,
+              borderColor: MOBILE_BORDER,
+              flexShrink: 0,
+            }}
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isSyncingAuctions ? 'animate-spin' : ''}`} />
-          </button>
-        </div>
-      </div>
+            <RefreshCw
+              style={iconXs}
+              className={isSyncingAuctions ? 'animate-spin' : undefined}
+            />
+          </IconButton>
+        </Stack>
+      </Stack>
 
-      {/* Auction Cards */}
-      <div
+      <Box
         ref={listScrollRef}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={finishPull}
         onMouseDown={handleMouseDown}
-        className={`flex-1 overflow-y-auto px-4 pt-3 pb-28 space-y-3 thin-scrollbar transition-opacity duration-300 ${
-          contentPulse ? 'opacity-95' : 'opacity-100'
-        }`}
+        className="thin-scrollbar"
+        sx={{
+          ...mobileListScrollSx,
+          opacity: contentPulse ? 0.95 : 1,
+          transition: 'opacity 300ms',
+        }}
       >
-        {/* Pull to refresh visual indicator */}
-        {(pullDistance > 0 || refreshPhase === 'syncing' || refreshPhase === 'updated' || isSyncingAuctions) && (
-          <div
-            style={{
-              height: `${Math.max(pullDistance, refreshPhase === 'syncing' || isSyncingAuctions ? 44 : 0)}px`,
+        {(pullDistance > 0 ||
+          refreshPhase === 'syncing' ||
+          refreshPhase === 'updated' ||
+          isSyncingAuctions) && (
+          <Box
+            sx={{
+              height: Math.max(
+                pullDistance,
+                refreshPhase === 'syncing' || isSyncingAuctions ? 44 : 0
+              ),
               transition: isDraggingPull ? 'none' : 'height 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
+              overflow: 'hidden',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
             }}
-            className="overflow-hidden flex items-center justify-center shrink-0"
           >
-            <div className="flex items-center gap-2 text-xs font-medium text-blue-700 dark:text-blue-400 py-1">
+            <Stack direction="row" alignItems="center" spacing={1} sx={{ fontSize: 12, fontWeight: 500, color: 'primary.dark', py: 0.5 }}>
               <RefreshCw
-                className={`w-4 h-4 ${
-                  refreshPhase === 'syncing' || isSyncingAuctions || refreshing ? 'animate-spin' : ''
-                }`}
+                style={iconSm}
+                className={
+                  refreshPhase === 'syncing' || isSyncingAuctions || refreshing
+                    ? 'animate-spin'
+                    : undefined
+                }
               />
               <span>
                 {refreshPhase === 'syncing' || isSyncingAuctions || refreshing
                   ? 'Syncing live auctions...'
                   : refreshPhase === 'updated' && lastUpdatedLabel
-                  ? lastUpdatedLabel
-                  : pullDistance >= PULL_THRESHOLD
-                  ? 'Release to refresh'
-                  : 'Pull down to refresh'}
+                    ? lastUpdatedLabel
+                    : pullDistance >= PULL_THRESHOLD
+                      ? 'Release to refresh'
+                      : 'Pull down to refresh'}
               </span>
-            </div>
-          </div>
+            </Stack>
+          </Box>
         )}
 
         {isSyncingAuctions ? (
-          <div className="space-y-3" aria-busy="true">
+          <Stack spacing={1.5} aria-busy="true">
             {[0, 1, 2].map((i) => (
-              <div
+              <Paper
                 key={i}
-                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-2.5"
+                elevation={0}
+                sx={{ ...cardSx, p: 2, display: 'flex', flexDirection: 'column', gap: 1.25 }}
               >
-                <div className="h-3.5 w-32 rounded-lg skeleton-shimmer" />
-                <div className="h-4 w-4/5 rounded-lg skeleton-shimmer" />
-                <div className="h-3 w-1/2 rounded-lg skeleton-shimmer" />
-              </div>
+                <Box className="skeleton-shimmer" sx={{ height: 14, width: 128, borderRadius: '8px' }} />
+                <Box className="skeleton-shimmer" sx={{ height: 16, width: '80%', borderRadius: '8px' }} />
+                <Box className="skeleton-shimmer" sx={{ height: 12, width: '50%', borderRadius: '8px' }} />
+              </Paper>
             ))}
-          </div>
+          </Stack>
         ) : filteredAuctions.length === 0 ? (
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 text-center space-y-3 my-4">
-            <div className="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-slate-800 mx-auto flex items-center justify-center text-slate-500">
-              <Gavel className="w-5 h-5" />
-            </div>
-            <div className="space-y-1">
-              <div className="text-sm font-semibold">No {activeTab} auctions</div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+          <Paper
+            elevation={0}
+            sx={{
+              ...cardSx,
+              p: 3,
+              textAlign: 'center',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 1.5,
+              my: 2,
+              alignItems: 'center',
+            }}
+          >
+            <Box
+              sx={{
+                width: 44,
+                height: 44,
+                borderRadius: '16px',
+                bgcolor: (theme) => (theme.palette.mode === 'dark' ? '#1e293b' : '#f1f5f9'),
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'text.secondary',
+              }}
+            >
+              <Gavel style={iconMd} />
+            </Box>
+            <Box>
+              <Typography sx={{ fontSize: 14, fontWeight: 600 }}>No {activeTab} auctions</Typography>
+              <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: 0.5 }}>
                 {datasetMode === 'captured'
                   ? `Matches captured Auction screenshot (${filters.dateRange}, Page 0 of 0).`
                   : 'Try clearing active auction filters.'}
-              </p>
-            </div>
+              </Typography>
+            </Box>
             {datasetMode === 'captured' ? (
-              <button
+              <Button
                 type="button"
                 onClick={onSwitchToPreview}
-                className="min-h-[44px] w-full rounded-xl bg-blue-700 text-white text-xs font-semibold"
+                sx={{ ...primaryBtnSx, width: '100%', minHeight: 44 }}
               >
                 Load Preview Auctions
-              </button>
+              </Button>
             ) : (
-              <button
+              <Button
                 type="button"
                 onClick={() => setFilters(DEFAULT_AUCTION_FILTERS)}
-                className="min-h-[44px] w-full rounded-xl bg-blue-700 text-white text-xs font-semibold"
+                sx={{ ...primaryBtnSx, width: '100%', minHeight: 44 }}
               >
                 Reset Filters
-              </button>
+              </Button>
             )}
-          </div>
+          </Paper>
         ) : (
           filteredAuctions.map((auc) => {
             const remaining = Math.max(0, auc.timeRemainingSeconds - tick);
             const expanded = Boolean(expandedAuctionIds[auc.id]);
             const isBidding = auc.stageCode === 30 || auc.stageCode === 50;
             return (
-              <div
-                key={auc.id}
-                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden"
-              >
-                <div className="p-3.5 space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() => onSelectAuction(auc)}
-                      className="text-left min-w-0 flex-1"
+              <Paper key={auc.id} elevation={0} sx={{ ...cardSx, overflow: 'hidden' }}>
+                <Box sx={{ p: 1.5, display: 'flex', flexDirection: 'column', gap: 1.25 }}>
+                  <Stack direction="row" alignItems="flex-start" justifyContent="space-between" spacing={0.75}>
+                    <Typography
+                      className="tabular-nums"
+                      sx={{
+                        ...mobileMutedSx,
+                        flex: 1,
+                        minWidth: 0,
+                      }}
                     >
-                      <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                        {auc.auctionNumber} · {auc.auctionCategory}
-                        {auc.practiceCode === 10 ? ' · Practice' : ''}
-                      </div>
-                      <div className="text-sm font-bold leading-snug mt-0.5">{auc.auctionName}</div>
-                    </button>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <span
-                        className={`text-xs font-semibold ${
-                          isBidding
-                            ? 'text-emerald-700 dark:text-emerald-400'
+                      {auc.auctionNumber} · {auc.auctionCategory}
+                      {auc.practiceCode === 10 ? ' · Practice' : ''}
+                    </Typography>
+                    <Stack direction="row" alignItems="center" spacing={0.5} sx={{ flexShrink: 0 }}>
+                      <Typography
+                        sx={{
+                          fontSize: 11,
+                          fontWeight: 600,
+                          lineHeight: 1.3,
+                          maxWidth: 120,
+                          textAlign: 'right',
+                          color: isBidding
+                            ? 'success.dark'
                             : auc.stageCode === 40 || auc.stageCode === 20
-                            ? 'text-blue-700 dark:text-blue-400'
-                            : 'text-slate-500'
-                        }`}
+                              ? 'primary.main'
+                              : 'text.secondary',
+                        }}
                       >
                         {auc.stageLabel}
-                      </span>
-                      <button
+                      </Typography>
+                      <IconButton
                         type="button"
                         onClick={() =>
                           setExpandedAuctionIds((prev) => ({
@@ -1230,295 +1711,430 @@ export const AuctionMobile: React.FC<AuctionMobileProps> = ({
                             [auc.id]: !prev[auc.id],
                           }))
                         }
-                        aria-label={expanded ? `Collapse ${auc.auctionNumber}` : `Expand ${auc.auctionNumber}`}
+                        aria-label={
+                          expanded ? `Collapse ${auc.auctionNumber}` : `Expand ${auc.auctionNumber}`
+                        }
                         aria-expanded={expanded}
-                        className="min-w-[32px] min-h-[32px] flex items-center justify-center text-slate-400"
+                        sx={{ width: 28, height: 28, color: 'text.secondary', mt: -0.5 }}
                       >
-                        {expanded ? (
-                          <ChevronUp className="w-4 h-4" />
-                        ) : (
-                          <ChevronDown className="w-4 h-4" />
-                        )}
-                      </button>
-                    </div>
-                  </div>
+                        {expanded ? <ChevronUp style={iconSm} /> : <ChevronDown style={iconSm} />}
+                      </IconButton>
+                    </Stack>
+                  </Stack>
 
-                  <button
+                  <Box
+                    component="button"
                     type="button"
                     onClick={() => onSelectAuction(auc)}
-                    className="w-full flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 pt-2 border-t border-slate-100 dark:border-slate-800 tabular-nums"
+                    sx={{
+                      width: '100%',
+                      textAlign: 'left',
+                      border: 0,
+                      bgcolor: 'transparent',
+                      cursor: 'pointer',
+                      p: 0,
+                      minWidth: 0,
+                    }}
                   >
-                    <span className="flex items-center gap-1">
-                      <Clock className="w-3 h-3" />
+                    <Typography
+                      sx={{
+                        ...mobileTitleSx,
+                        width: '100%',
+                        display: 'block',
+                        whiteSpace: 'normal',
+                        overflowWrap: 'break-word',
+                        wordBreak: 'normal',
+                      }}
+                    >
+                      {auc.auctionName}
+                    </Typography>
+                  </Box>
+
+                  <Box
+                    component="button"
+                    type="button"
+                    onClick={() => onSelectAuction(auc)}
+                    className="tabular-nums"
+                    sx={{
+                      width: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 1,
+                      pt: 1.25,
+                      border: 0,
+                      borderTop: '1px solid',
+                      borderColor: MOBILE_BORDER,
+                      bgcolor: 'transparent',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <Stack direction="row" alignItems="center" spacing={0.5} sx={mobileMutedSx}>
+                      <Clock style={{ ...iconTiny, color: '#8091a7' }} />
                       {isBidding ? formatCountdown(remaining) : auc.stageLabel}
                       {auc.currentRank ? ` · Rank #${auc.currentRank}` : ''}
-                    </span>
-                    <span className="flex items-center gap-1 font-medium text-blue-700 dark:text-blue-400">
+                    </Stack>
+                    <Stack
+                      direction="row"
+                      alignItems="center"
+                      spacing={0.35}
+                      sx={{ fontSize: 11, fontWeight: 600, color: 'primary.main', flexShrink: 0 }}
+                    >
                       {isBidding ? 'Enter Room' : 'Details'}
-                      <ChevronRight className="w-3.5 h-3.5" />
-                    </span>
-                  </button>
-                </div>
+                      <ChevronRight style={iconXs} />
+                    </Stack>
+                  </Box>
+                </Box>
 
                 {expanded && (
-                  <div className="px-3.5 pb-3.5 pt-2.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-2 text-xs">
-                    <div className="font-medium text-slate-700 dark:text-slate-200">
+                  <Box
+                    sx={{
+                      ...mobileHairlineTopSx,
+                      px: 1.5,
+                      py: 1.5,
+                      bgcolor: (theme) =>
+                        theme.palette.mode === 'dark'
+                          ? 'rgba(30, 41, 59, 0.4)'
+                          : 'grey.50',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 1.25,
+                    }}
+                  >
+                    <Typography sx={{ ...mobileMutedSx, fontWeight: 500, color: 'text.primary' }}>
                       {auc.categoryProduct}
-                    </div>
-                    <div className="grid grid-cols-2 gap-2 text-[11px]">
-                      <div>
-                        <span className="text-slate-500 dark:text-slate-400">Inquiry RFQ</span>
-                        <div className="font-semibold tabular-nums">{auc.inquiryRfqNumber}</div>
-                      </div>
-                      <div>
-                        <span className="text-slate-500 dark:text-slate-400">Quantity · Basis</span>
-                        <div className="font-semibold tabular-nums">
+                    </Typography>
+                    <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.25 }}>
+                      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.35, minWidth: 0 }}>
+                        <Typography sx={mobileMutedSx}>Inquiry RFQ</Typography>
+                        <Typography className="tabular-nums" sx={{ ...mobileTitleSx, fontSize: 12 }}>
+                          {auc.inquiryRfqNumber}
+                        </Typography>
+                      </Box>
+                      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.35, minWidth: 0 }}>
+                        <Typography sx={mobileMutedSx}>Quantity · Basis</Typography>
+                        <Typography className="tabular-nums" sx={{ ...mobileTitleSx, fontSize: 12 }}>
                           {auc.rfqQuantity} · {auc.basisOfAuction}
-                        </div>
-                      </div>
-                    </div>
-                    <button
+                        </Typography>
+                      </Box>
+                    </Box>
+                    <Button
                       type="button"
                       onClick={() => onSelectAuction(auc)}
-                      className="w-full min-h-[38px] rounded-xl bg-blue-700 text-white text-xs font-semibold"
+                      sx={{ ...primaryBtnSx, width: '100%' }}
                     >
                       Open Auction Dashboard
-                    </button>
-                  </div>
+                    </Button>
+                  </Box>
                 )}
-              </div>
+              </Paper>
             );
           })
         )}
-      </div>
+      </Box>
 
-      {/* Auction Filter Sheet */}
       {showFilterSheet && (
-        <div className="absolute inset-0 z-40 bg-slate-950/50 flex items-end">
-          <div
-            className={`w-full max-h-[84%] flex flex-col bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 ${
-              platform === 'android' ? 'rounded-t-[28px]' : 'rounded-t-3xl'
-            }`}
+        <Box
+          sx={{
+            ...SHELL_OVERLAY_SX,
+            bgcolor: 'rgba(2, 6, 23, 0.5)',
+          }}
+        >
+          <Paper
+            elevation={0}
+            sx={{
+              width: '100%',
+              maxHeight: '84%',
+              display: 'flex',
+              flexDirection: 'column',
+              bgcolor: 'background.paper',
+              borderTop: 1,
+              borderColor: MOBILE_BORDER,
+              borderTopLeftRadius: sheetRadius(platform),
+              borderTopRightRadius: sheetRadius(platform),
+            }}
           >
-            <div className="pt-2.5 pb-2 px-4 border-b border-slate-100 dark:border-slate-800">
-              <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700 mx-auto mb-2.5" />
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold">Filter Auctions</h3>
-                <button
+            <Box sx={{ pt: 1.25, pb: 1, px: 2, borderBottom: 1, borderColor: MOBILE_BORDER }}>
+              <Box
+                sx={{
+                  width: 40,
+                  height: 4,
+                  borderRadius: 999,
+                  bgcolor: (theme) => (theme.palette.mode === 'dark' ? '#334155' : '#cbd5e1'),
+                  mx: 'auto',
+                  mb: 1.25,
+                }}
+              />
+              <Stack direction="row" alignItems="center" justifyContent="space-between">
+                <Typography sx={{ fontSize: 14, fontWeight: 700 }}>Filter Auctions</Typography>
+                <IconButton
                   type="button"
                   onClick={() => setShowFilterSheet(false)}
                   aria-label="Close auction filters"
-                  className="min-w-[40px] min-h-[40px] flex items-center justify-center text-slate-400"
+                  sx={{ width: 40, height: 40, color: 'text.secondary' }}
                 >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
+                  <X style={iconSm} />
+                </IconButton>
+              </Stack>
+            </Box>
 
-            <div className="flex-1 overflow-y-auto p-4 space-y-3 thin-scrollbar">
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold">Auction Number</label>
-                  <input
-                    type="text"
+            <Box
+              className="thin-scrollbar"
+              sx={{ flex: 1, overflowY: 'auto', p: 2, display: 'flex', flexDirection: 'column', gap: 1.5 }}
+            >
+              <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.25 }}>
+                <Stack spacing={0.5}>
+                  <Typography sx={{ fontSize: 12, fontWeight: 600 }}>Auction Number</Typography>
+                  <TextField
+                    fullWidth
                     value={draftFilters.auctionNumber}
                     onChange={(e) =>
                       setDraftFilters((p) => ({ ...p, auctionNumber: e.target.value }))
                     }
                     placeholder="AUC-2026..."
-                    className="w-full h-11 px-3 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                    slotProps={{ input: { sx: fieldInputSx } }}
                   />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold">Inquiry RFQ No.</label>
-                  <input
-                    type="text"
+                </Stack>
+                <Stack spacing={0.5}>
+                  <Typography sx={{ fontSize: 12, fontWeight: 600 }}>Inquiry RFQ No.</Typography>
+                  <TextField
+                    fullWidth
                     value={draftFilters.inquiryRfqNumber}
                     onChange={(e) =>
                       setDraftFilters((p) => ({ ...p, inquiryRfqNumber: e.target.value }))
                     }
                     placeholder="RFQ-2026..."
-                    className="w-full h-11 px-3 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                    slotProps={{ input: { sx: fieldInputSx } }}
                   />
-                </div>
-              </div>
+                </Stack>
+              </Box>
 
-              <div className="space-y-1">
-                <label className="text-xs font-semibold">Auction Name</label>
-                <input
-                  type="text"
+              <Stack spacing={0.5}>
+                <Typography sx={{ fontSize: 12, fontWeight: 600 }}>Auction Name</Typography>
+                <TextField
+                  fullWidth
                   value={draftFilters.auctionName}
-                  onChange={(e) =>
-                    setDraftFilters((p) => ({ ...p, auctionName: e.target.value }))
-                  }
+                  onChange={(e) => setDraftFilters((p) => ({ ...p, auctionName: e.target.value }))}
                   placeholder="Search auction title..."
-                  className="w-full h-11 px-3 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                  slotProps={{ input: { sx: fieldInputSx } }}
                 />
-              </div>
+              </Stack>
 
-              <div className="space-y-1">
-                <label className="text-xs font-semibold">Category / Product</label>
-                <input
-                  type="text"
+              <Stack spacing={0.5}>
+                <Typography sx={{ fontSize: 12, fontWeight: 600 }}>Category / Product</Typography>
+                <TextField
+                  fullWidth
                   value={draftFilters.categoryProduct}
                   onChange={(e) =>
                     setDraftFilters((p) => ({ ...p, categoryProduct: e.target.value }))
                   }
                   placeholder="Packaging, Metals..."
-                  className="w-full h-11 px-3 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                  slotProps={{ input: { sx: fieldInputSx } }}
                 />
-              </div>
+              </Stack>
 
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold">Auction Stage</label>
-                  <select
+              <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.25 }}>
+                <Stack spacing={0.5}>
+                  <Typography sx={{ fontSize: 12, fontWeight: 600 }}>Auction Stage</Typography>
+                  <TextField
+                    select
+                    fullWidth
                     value={draftFilters.stageCode}
-                    onChange={(e) =>
-                      setDraftFilters((p) => ({ ...p, stageCode: e.target.value }))
-                    }
-                    className="w-full h-11 px-3 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                    onChange={(e) => setDraftFilters((p) => ({ ...p, stageCode: e.target.value }))}
+                    slotProps={{ input: { sx: fieldInputSx } }}
                   >
-                    <option value="All">All Stages</option>
-                    <option value="20">20 · Waiting for QB Start</option>
-                    <option value="30">30 · QB Ongoing</option>
-                    <option value="40">40 · Waiting For Start</option>
-                    <option value="50">50 · Auction Started</option>
-                    <option value="60">60 · Auction Ended</option>
-                    <option value="70">70 · Terminated</option>
-                  </select>
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold">R2A Auction</label>
-                  <select
+                    <MenuItem value="All">All Stages</MenuItem>
+                    <MenuItem value="20">20 · Waiting for QB Start</MenuItem>
+                    <MenuItem value="30">30 · QB Ongoing</MenuItem>
+                    <MenuItem value="40">40 · Waiting For Start</MenuItem>
+                    <MenuItem value="50">50 · Auction Started</MenuItem>
+                    <MenuItem value="60">60 · Auction Ended</MenuItem>
+                    <MenuItem value="70">70 · Terminated</MenuItem>
+                  </TextField>
+                </Stack>
+                <Stack spacing={0.5}>
+                  <Typography sx={{ fontSize: 12, fontWeight: 600 }}>R2A Auction</Typography>
+                  <TextField
+                    select
+                    fullWidth
                     value={draftFilters.r2aAuction}
-                    onChange={(e) =>
-                      setDraftFilters((p) => ({ ...p, r2aAuction: e.target.value }))
-                    }
-                    className="w-full h-11 px-3 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                    onChange={(e) => setDraftFilters((p) => ({ ...p, r2aAuction: e.target.value }))}
+                    slotProps={{ input: { sx: fieldInputSx } }}
                   >
-                    <option value="All">All</option>
-                    <option value="Yes">Yes</option>
-                    <option value="No">No</option>
-                  </select>
-                </div>
-              </div>
+                    <MenuItem value="All">All</MenuItem>
+                    <MenuItem value="Yes">Yes</MenuItem>
+                    <MenuItem value="No">No</MenuItem>
+                  </TextField>
+                </Stack>
+              </Box>
 
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold">Auction Category</label>
-                  <select
+              <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.25 }}>
+                <Stack spacing={0.5}>
+                  <Typography sx={{ fontSize: 12, fontWeight: 600 }}>Auction Category</Typography>
+                  <TextField
+                    select
+                    fullWidth
                     value={draftFilters.auctionCategory}
                     onChange={(e) =>
                       setDraftFilters((p) => ({ ...p, auctionCategory: e.target.value }))
                     }
-                    className="w-full h-11 px-3 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                    slotProps={{ input: { sx: fieldInputSx } }}
                   >
-                    <option value="All">All</option>
-                    <option value="Reverse Auction">Reverse Auction</option>
-                    <option value="Forward Auction">Forward Auction</option>
-                    <option value="Dutch Auction">Dutch Auction</option>
-                    <option value="Knock Out">Knock Out</option>
-                  </select>
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold">Basis of Auction</label>
-                  <select
+                    <MenuItem value="All">All</MenuItem>
+                    <MenuItem value="Reverse Auction">Reverse Auction</MenuItem>
+                    <MenuItem value="Forward Auction">Forward Auction</MenuItem>
+                    <MenuItem value="Dutch Auction">Dutch Auction</MenuItem>
+                    <MenuItem value="Knock Out">Knock Out</MenuItem>
+                  </TextField>
+                </Stack>
+                <Stack spacing={0.5}>
+                  <Typography sx={{ fontSize: 12, fontWeight: 600 }}>Basis of Auction</Typography>
+                  <TextField
+                    select
+                    fullWidth
                     value={draftFilters.basisOfAuction}
                     onChange={(e) =>
                       setDraftFilters((p) => ({ ...p, basisOfAuction: e.target.value }))
                     }
-                    className="w-full h-11 px-3 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                    slotProps={{ input: { sx: fieldInputSx } }}
                   >
-                    <option value="All">All</option>
-                    <option value="Item Wise">Item Wise</option>
-                    <option value="Lot Wise">Lot Wise</option>
-                    <option value="Total Value">Total Value</option>
-                  </select>
-                </div>
-              </div>
+                    <MenuItem value="All">All</MenuItem>
+                    <MenuItem value="Item Wise">Item Wise</MenuItem>
+                    <MenuItem value="Lot Wise">Lot Wise</MenuItem>
+                    <MenuItem value="Total Value">Total Value</MenuItem>
+                  </TextField>
+                </Stack>
+              </Box>
 
-              <div className="space-y-1">
-                <label className="text-xs font-semibold">Date Range (DD/MM/YYYY - DD/MM/YYYY)</label>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
+              <Stack spacing={0.5}>
+                <Typography sx={{ fontSize: 12, fontWeight: 600 }}>
+                  Date Range (DD/MM/YYYY - DD/MM/YYYY)
+                </Typography>
+                <Stack direction="row" alignItems="center" spacing={1}>
+                  <TextField
+                    fullWidth
                     value={draftFilters.dateRange}
-                    onChange={(e) =>
-                      setDraftFilters((p) => ({ ...p, dateRange: e.target.value }))
-                    }
+                    onChange={(e) => setDraftFilters((p) => ({ ...p, dateRange: e.target.value }))}
                     placeholder="DD/MM/YYYY - DD/MM/YYYY"
-                    className="flex-1 h-11 px-3 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 tabular-nums"
+                    className="tabular-nums"
+                    slotProps={{ input: { sx: fieldInputSx } }}
                   />
-                  <button
+                  <IconButton
                     type="button"
                     onClick={() => {
                       setShowFilterSheet(false);
                       setShowDateSheet(true);
                     }}
                     aria-label="Open calendar date picker"
-                    className="min-w-[44px] min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-center text-blue-700 dark:text-blue-400 shrink-0"
+                    sx={{
+                      width: 44,
+                      height: 44,
+                      borderRadius: '12px',
+                      border: 1,
+                      borderColor: MOBILE_BORDER,
+                      color: 'primary.dark',
+                      flexShrink: 0,
+                    }}
                   >
-                    <Calendar className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            </div>
+                    <Calendar style={iconSm} />
+                  </IconButton>
+                </Stack>
+              </Stack>
+            </Box>
 
-            <div className="shrink-0 p-4 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 gap-2.5">
-              <button
+            <Box
+              sx={{
+                flexShrink: 0,
+                p: 2,
+                borderTop: 1,
+                borderColor: MOBILE_BORDER,
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: 1.25,
+              }}
+            >
+              <Button
                 type="button"
                 onClick={() => {
                   setDraftFilters(DEFAULT_AUCTION_FILTERS);
                   setFilters(DEFAULT_AUCTION_FILTERS);
                   setShowFilterSheet(false);
                 }}
-                className="min-h-[46px] rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold"
+                sx={{
+                  minHeight: 46,
+                  borderRadius: '12px',
+                  border: 1,
+                  borderColor: MOBILE_BORDER,
+                  fontSize: 12,
+                  fontWeight: 600,
+                  textTransform: 'none',
+                  color: 'text.primary',
+                }}
               >
                 Clear All
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 onClick={() => {
                   setFilters(draftFilters);
                   setShowFilterSheet(false);
                 }}
-                className="min-h-[46px] rounded-xl bg-blue-700 text-white text-xs font-semibold"
+                sx={{ ...primaryBtnSx, minHeight: 46 }}
               >
                 Apply Filters
-              </button>
-            </div>
-          </div>
-        </div>
+              </Button>
+            </Box>
+          </Paper>
+        </Box>
       )}
 
-      {/* Auction Date Range Calendar Sheet */}
       {showDateSheet && (
-        <div
-          className="absolute inset-0 z-40 bg-slate-950/50 flex items-end"
+        <Box
+          sx={{
+            ...SHELL_OVERLAY_SX,
+            bgcolor: 'rgba(2, 6, 23, 0.5)',
+          }}
           onClick={() => setShowDateSheet(false)}
         >
-          <div
+          <Paper
+            elevation={0}
             onClick={(e) => e.stopPropagation()}
-            className={`w-full max-h-[84%] flex flex-col bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 ${
-              platform === 'android' ? 'rounded-t-[28px]' : 'rounded-t-3xl'
-            }`}
+            sx={{
+              width: '100%',
+              maxHeight: '84%',
+              display: 'flex',
+              flexDirection: 'column',
+              bgcolor: 'background.paper',
+              borderTop: 1,
+              borderColor: MOBILE_BORDER,
+              borderTopLeftRadius: sheetRadius(platform),
+              borderTopRightRadius: sheetRadius(platform),
+            }}
           >
-            <div className="pt-2.5 pb-2 px-4 border-b border-slate-100 dark:border-slate-800">
-              <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700 mx-auto mb-2.5" />
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold">Auction Date Range</h3>
-                <button
+            <Box sx={{ pt: 1.25, pb: 1, px: 2, borderBottom: 1, borderColor: MOBILE_BORDER }}>
+              <Box
+                sx={{
+                  width: 40,
+                  height: 4,
+                  borderRadius: 999,
+                  bgcolor: (theme) => (theme.palette.mode === 'dark' ? '#334155' : '#cbd5e1'),
+                  mx: 'auto',
+                  mb: 1.25,
+                }}
+              />
+              <Stack direction="row" alignItems="center" justifyContent="space-between">
+                <Typography sx={{ fontSize: 14, fontWeight: 700 }}>Auction Date Range</Typography>
+                <IconButton
                   type="button"
                   onClick={() => setShowDateSheet(false)}
                   aria-label="Close auction date calendar"
-                  className="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-400"
+                  sx={{ width: 44, height: 44, color: 'text.secondary' }}
                 >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-            <div className="flex-1 overflow-y-auto p-4 thin-scrollbar">
+                  <X style={iconSm} />
+                </IconButton>
+              </Stack>
+            </Box>
+            <Box className="thin-scrollbar" sx={{ flex: 1, overflowY: 'auto', p: 2 }}>
               <RfqDateRangeCalendar
                 value={filters.dateRange}
                 referenceDates={auctions
@@ -1540,10 +2156,10 @@ export const AuctionMobile: React.FC<AuctionMobileProps> = ({
                   );
                 }}
               />
-            </div>
-          </div>
-        </div>
+            </Box>
+          </Paper>
+        </Box>
       )}
-    </div>
+    </Box>
   );
 };

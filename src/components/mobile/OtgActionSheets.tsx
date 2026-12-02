@@ -1,5 +1,15 @@
 import React, { useState } from 'react';
 import {
+  Box,
+  Button,
+  IconButton,
+  Paper,
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material';
+import { MOBILE_BORDER, mobileCancelBtnSx, mobilePrimaryBtnSx } from './mobileChromeSx';
+import {
   Camera,
   CheckCircle2,
   ClipboardCheck,
@@ -14,6 +24,124 @@ import {
   OtgRaiseInspectionInput,
   OtgSendMessageInput,
 } from '../../types/vendx';
+
+const iconSm = { width: 16, height: 16 } as const;
+const iconXs = { width: 14, height: 14 } as const;
+
+const overlaySx = {
+  position: 'absolute',
+  inset: 0,
+  zIndex: 40,
+  bgcolor: 'rgba(2, 6, 23, 0.5)',
+  backdropFilter: 'blur(2px)',
+  display: 'flex',
+  alignItems: 'flex-end',
+  justifyContent: 'center',
+} as const;
+
+const sheetSx = {
+  width: '100%',
+  bgcolor: 'background.paper',
+  borderTopLeftRadius: '26px',
+  borderTopRightRadius: '26px',
+  borderTop: 1,
+  borderColor: MOBILE_BORDER,
+  boxShadow: 7,
+  display: 'flex',
+  flexDirection: 'column',
+} as const;
+
+const headerSx = {
+  px: 2,
+  py: 1.75,
+  borderBottom: 1,
+  borderColor: MOBILE_BORDER,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: 1,
+} as const;
+
+const bodySx = {
+  flex: 1,
+  overflowY: 'auto',
+  px: 2,
+  py: 1.75,
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 1.5,
+  fontSize: 12,
+} as const;
+
+const footerSx = {
+  px: 2,
+  py: 1.5,
+  borderTop: 1,
+  borderColor: MOBILE_BORDER,
+  display: 'grid',
+  gridTemplateColumns: '1fr 1fr',
+  gap: 1.25,
+} as const;
+
+const fieldSx = {
+  '& .MuiOutlinedInput-root': {
+    height: 44,
+    borderRadius: '12px',
+    bgcolor: (theme: { palette: { mode: string } }) =>
+      theme.palette.mode === 'dark' ? '#1e293b' : '#f8fafc',
+    fontSize: 12,
+  },
+  '& .MuiOutlinedInput-input': {
+    py: 0,
+    px: 1.5,
+  },
+} as const;
+
+const labelSx = {
+  fontSize: 11,
+  fontWeight: 600,
+  color: 'text.secondary',
+} as const;
+
+const segmentTrackSx = {
+  display: 'grid',
+  gridTemplateColumns: '1fr 1fr',
+  p: 0.5,
+  borderRadius: '12px',
+  bgcolor: (theme: { palette: { mode: string } }) =>
+    theme.palette.mode === 'dark' ? '#1e293b' : '#f1f5f9',
+} as const;
+
+const segmentBtnSx = (active: boolean) => ({
+  minHeight: 38,
+  borderRadius: '8px',
+  fontSize: 12,
+  fontWeight: 600,
+  textTransform: 'none' as const,
+  boxShadow: active ? 1 : 'none',
+  bgcolor: active ? 'background.paper' : 'transparent',
+  color: active ? 'text.primary' : 'text.secondary',
+  '&:hover': {
+    bgcolor: active ? 'background.paper' : 'action.hover',
+  },
+});
+
+const errorBoxSx = {
+  p: 1.25,
+  borderRadius: '12px',
+  bgcolor: (theme: { palette: { mode: string } }) =>
+    theme.palette.mode === 'dark' ? 'rgba(69, 10, 10, 0.4)' : '#fef2f2',
+  border: 1,
+  borderColor: (theme: { palette: { mode: string } }) =>
+    theme.palette.mode === 'dark' ? '#7f1d1d' : '#fecaca',
+  color: (theme: { palette: { mode: string } }) =>
+    theme.palette.mode === 'dark' ? '#fca5a5' : '#b91c1c',
+  fontSize: 12,
+  fontWeight: 500,
+} as const;
+
+const cancelBtnSx = { ...mobileCancelBtnSx, minHeight: 46, borderRadius: '12px' } as const;
+const primaryBtnSx = { ...mobilePrimaryBtnSx, minHeight: 46, borderRadius: '12px' } as const;
 
 interface CreateAsnSheetProps {
   initial: Partial<OtgCreateAsnInput> & { maxQty?: number };
@@ -108,220 +236,243 @@ export const CreateAsnSheet: React.FC<CreateAsnSheetProps> = ({
   };
 
   return (
-    <div className="absolute inset-0 z-40 bg-slate-950/50 backdrop-blur-[2px] flex items-end justify-center">
-      <div className="w-full max-h-[88%] bg-white dark:bg-slate-900 rounded-t-[26px] border-t border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col">
-        <div className="px-4 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <Truck className="w-4 h-4 text-blue-700 dark:text-blue-400 shrink-0" />
-            <div className="min-w-0">
-              <div className="text-sm font-bold truncate">
+    <Box sx={overlaySx}>
+      <Paper elevation={0} sx={{ ...sheetSx, maxHeight: '88%' }}>
+        <Box sx={headerSx}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+            <Truck style={{ ...iconSm, color: '#1d4ed8', flexShrink: 0 }} />
+            <Box sx={{ minWidth: 0 }}>
+              <Typography variant="body2" sx={{ fontWeight: 700 }} noWrap>
                 {invoiceRegisterEnabled ? 'Create ASN / Invoice' : 'Create ASN'}
-              </div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate tabular-nums">
+              </Typography>
+              <Typography
+                className="tabular-nums"
+                sx={{ fontSize: 11, color: 'text.secondary' }}
+                noWrap
+              >
                 {poNumber} · {materialName}
-              </div>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
+              </Typography>
+            </Box>
+          </Box>
+          <IconButton
             aria-label="Close ASN sheet"
-            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+            onClick={onClose}
+            sx={{ width: 44, height: 44, color: 'text.secondary' }}
           >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+            <X style={iconSm} />
+          </IconButton>
+        </Box>
 
-        <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-3 thin-scrollbar text-xs">
+        <Box className="thin-scrollbar" sx={bodySx}>
           {invoiceRegisterEnabled && (
-            <div className="grid grid-cols-2 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
-              <button
+            <Box sx={segmentTrackSx}>
+              <Button
                 type="button"
                 onClick={() => setMode('invoice_and_asn')}
-                className={`min-h-[38px] rounded-lg text-xs font-semibold transition-colors ${
-                  mode === 'invoice_and_asn'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
-                    : 'text-slate-500 dark:text-slate-400'
-                }`}
+                sx={segmentBtnSx(mode === 'invoice_and_asn')}
               >
                 Invoice + ASN
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 onClick={() => setMode('asn_only')}
-                className={`min-h-[38px] rounded-lg text-xs font-semibold transition-colors ${
-                  mode === 'asn_only'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
-                    : 'text-slate-500 dark:text-slate-400'
-                }`}
+                sx={segmentBtnSx(mode === 'asn_only')}
               >
                 ASN Only
-              </button>
-            </div>
+              </Button>
+            </Box>
           )}
 
-          <div className="grid grid-cols-2 gap-2.5">
-            <label className="space-y-1">
-              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                PO Number
-              </span>
-              <input
-                type="text"
+          <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.25 }}>
+            <Stack spacing={0.5} component="label">
+              <Typography sx={labelSx}>PO Number</Typography>
+              <TextField
+                fullWidth
                 value={poNumber}
                 onChange={(e) => setPoNumber(e.target.value)}
-                className="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium tabular-nums"
+                className="tabular-nums"
+                sx={fieldSx}
               />
-            </label>
-            <label className="space-y-1">
-              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                Dispatch Qty ({initial.uom ?? 'NOS'})
-              </span>
-              <input
+            </Stack>
+            <Stack spacing={0.5} component="label">
+              <Typography sx={labelSx}>Dispatch Qty ({initial.uom ?? 'NOS'})</Typography>
+              <TextField
+                fullWidth
                 type="number"
-                min={1}
+                inputProps={{ min: 1 }}
                 value={dispatchQty}
                 onChange={(e) => setDispatchQty(e.target.value)}
-                className="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold tabular-nums"
+                className="tabular-nums"
+                sx={{
+                  ...fieldSx,
+                  '& .MuiOutlinedInput-root': {
+                    ...fieldSx['& .MuiOutlinedInput-root'],
+                    fontWeight: 600,
+                  },
+                }}
               />
-            </label>
-          </div>
+            </Stack>
+          </Box>
 
-          <label className="block space-y-1">
-            <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-              Material Description
-            </span>
-            <input
-              type="text"
+          <Stack spacing={0.5} component="label">
+            <Typography sx={labelSx}>Material Description</Typography>
+            <TextField
+              fullWidth
               value={materialName}
               onChange={(e) => setMaterialName(e.target.value)}
-              className="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"
+              sx={fieldSx}
             />
-          </label>
+          </Stack>
 
-          <div className="grid grid-cols-2 gap-2.5">
-            <label className="space-y-1">
-              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                Transporter
-              </span>
-              <input
-                type="text"
+          <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.25 }}>
+            <Stack spacing={0.5} component="label">
+              <Typography sx={labelSx}>Transporter</Typography>
+              <TextField
+                fullWidth
                 value={transporter}
                 onChange={(e) => setTransporter(e.target.value)}
-                className="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"
+                sx={fieldSx}
               />
-            </label>
-            <label className="space-y-1">
-              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                Vehicle No
-              </span>
-              <input
-                type="text"
+            </Stack>
+            <Stack spacing={0.5} component="label">
+              <Typography sx={labelSx}>Vehicle No</Typography>
+              <TextField
+                fullWidth
                 value={vehicleNo}
                 onChange={(e) => setVehicleNo(e.target.value)}
-                className="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs uppercase tabular-nums"
+                className="tabular-nums"
+                sx={{
+                  ...fieldSx,
+                  '& .MuiOutlinedInput-input': {
+                    ...fieldSx['& .MuiOutlinedInput-input'],
+                    textTransform: 'uppercase',
+                  },
+                }}
               />
-            </label>
-          </div>
+            </Stack>
+          </Box>
 
-          <label className="block space-y-1">
-            <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-              Dispatch Date
-            </span>
-            <input
-              type="text"
+          <Stack spacing={0.5} component="label">
+            <Typography sx={labelSx}>Dispatch Date</Typography>
+            <TextField
+              fullWidth
               value={dispatchDate}
               onChange={(e) => setDispatchDate(e.target.value)}
               placeholder="DD/MM/YYYY"
-              className="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs tabular-nums"
+              className="tabular-nums"
+              sx={fieldSx}
             />
-          </label>
+          </Stack>
 
           {mode === 'invoice_and_asn' && (
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
-              <div className="text-[11px] font-bold text-blue-700 dark:text-blue-400">
+            <Stack
+              spacing={1.25}
+              sx={{ pt: 1, borderTop: 1, borderColor: MOBILE_BORDER }}
+            >
+              <Typography sx={{ fontSize: 11, fontWeight: 700, color: 'primary.main' }}>
                 Invoice Details
-              </div>
-              <div className="grid grid-cols-2 gap-2.5">
-                <label className="space-y-1">
-                  <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                    Invoice No *
-                  </span>
-                  <input
-                    type="text"
+              </Typography>
+              <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.25 }}>
+                <Stack spacing={0.5} component="label">
+                  <Typography sx={labelSx}>Invoice No *</Typography>
+                  <TextField
+                    fullWidth
                     value={invoiceNo}
                     onChange={(e) => setInvoiceNo(e.target.value)}
-                    className="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs tabular-nums"
+                    className="tabular-nums"
+                    sx={fieldSx}
                   />
-                </label>
-                <label className="space-y-1">
-                  <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                    Invoice Date
-                  </span>
-                  <input
-                    type="text"
+                </Stack>
+                <Stack spacing={0.5} component="label">
+                  <Typography sx={labelSx}>Invoice Date</Typography>
+                  <TextField
+                    fullWidth
                     value={invoiceDate}
                     onChange={(e) => setInvoiceDate(e.target.value)}
-                    className="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs tabular-nums"
+                    className="tabular-nums"
+                    sx={fieldSx}
                   />
-                </label>
-              </div>
+                </Stack>
+              </Box>
 
-              <div className="grid grid-cols-2 gap-2">
-                <button
+              <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1 }}>
+                <Button
                   type="button"
                   onClick={() =>
                     setPdfFileName(`Tax_Invoice_${Math.floor(1000 + Math.random() * 9000)}.pdf`)
                   }
-                  className="min-h-[44px] px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center gap-1.5 text-[11px] font-medium truncate"
+                  sx={{
+                    minHeight: 44,
+                    px: 1.25,
+                    borderRadius: '12px',
+                    border: 1,
+                    borderColor: MOBILE_BORDER,
+                    justifyContent: 'flex-start',
+                    gap: 0.75,
+                    fontSize: 11,
+                    fontWeight: 500,
+                    color: 'text.primary',
+                    overflow: 'hidden',
+                  }}
                 >
-                  <FileUp className="w-3.5 h-3.5 text-blue-700 dark:text-blue-400 shrink-0" />
-                  <span className="truncate">{pdfFileName}</span>
-                </button>
-                <button
+                  <FileUp style={{ ...iconXs, color: '#1d4ed8', flexShrink: 0 }} />
+                  <Typography component="span" noWrap sx={{ fontSize: 11, fontWeight: 500 }}>
+                    {pdfFileName}
+                  </Typography>
+                </Button>
+                <Button
                   type="button"
                   onClick={() =>
-                    setSupportingFileName(`EWay_Bill_${Math.floor(1000 + Math.random() * 9000)}.pdf`)
+                    setSupportingFileName(
+                      `EWay_Bill_${Math.floor(1000 + Math.random() * 9000)}.pdf`
+                    )
                   }
-                  className="min-h-[44px] px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center gap-1.5 text-[11px] font-medium truncate"
+                  sx={{
+                    minHeight: 44,
+                    px: 1.25,
+                    borderRadius: '12px',
+                    border: 1,
+                    borderColor: MOBILE_BORDER,
+                    justifyContent: 'flex-start',
+                    gap: 0.75,
+                    fontSize: 11,
+                    fontWeight: 500,
+                    color: 'text.primary',
+                    overflow: 'hidden',
+                  }}
                 >
-                  <Camera className="w-3.5 h-3.5 text-blue-700 dark:text-blue-400 shrink-0" />
-                  <span className="truncate">{supportingFileName}</span>
-                </button>
-              </div>
-            </div>
+                  <Camera style={{ ...iconXs, color: '#1d4ed8', flexShrink: 0 }} />
+                  <Typography component="span" noWrap sx={{ fontSize: 11, fontWeight: 500 }}>
+                    {supportingFileName}
+                  </Typography>
+                </Button>
+              </Box>
+            </Stack>
           )}
 
-          {error && (
-            <div className="p-2.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 text-xs font-medium">
-              {error}
-            </div>
-          )}
-        </div>
+          {error && <Box sx={errorBoxSx}>{error}</Box>}
+        </Box>
 
-        <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-800 grid grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-h-[46px] rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold"
-          >
+        <Box sx={footerSx}>
+          <Button type="button" onClick={onClose} sx={cancelBtnSx}>
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             disabled={submitting}
             onClick={handleConfirm}
-            className="min-h-[46px] rounded-xl bg-blue-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-60"
+            sx={primaryBtnSx}
           >
-            <CheckCircle2 className="w-4 h-4" />
+            <CheckCircle2 style={iconSm} />
             {submitting
               ? 'Submitting...'
               : mode === 'invoice_and_asn'
-              ? 'Submit Invoice + ASN'
-              : 'Submit ASN'}
-          </button>
-        </div>
-      </div>
-    </div>
+                ? 'Submit Invoice + ASN'
+                : 'Submit ASN'}
+          </Button>
+        </Box>
+      </Paper>
+    </Box>
   );
 };
 
@@ -367,150 +518,146 @@ export const RaiseInspectionSheet: React.FC<RaiseInspectionSheetProps> = ({
   };
 
   return (
-    <div className="absolute inset-0 z-40 bg-slate-950/50 backdrop-blur-[2px] flex items-end justify-center">
-      <div className="w-full max-h-[84%] bg-white dark:bg-slate-900 rounded-t-[26px] border-t border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col">
-        <div className="px-4 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <ClipboardCheck className="w-4 h-4 text-blue-700 dark:text-blue-400" />
-            <span className="text-sm font-bold">{defaultType} Request</span>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
+    <Box sx={overlaySx}>
+      <Paper elevation={0} sx={{ ...sheetSx, maxHeight: '84%' }}>
+        <Box sx={headerSx}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <ClipboardCheck style={{ ...iconSm, color: '#1d4ed8' }} />
+            <Typography variant="body2" sx={{ fontWeight: 700 }}>
+              {defaultType} Request
+            </Typography>
+          </Box>
+          <IconButton
             aria-label="Close inspection sheet"
-            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-slate-500"
+            onClick={onClose}
+            sx={{ width: 44, height: 44, color: 'text.secondary' }}
           >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+            <X style={iconSm} />
+          </IconButton>
+        </Box>
 
-        <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-3 text-xs">
-          <div className="grid grid-cols-2 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
-            <button
+        <Box sx={bodySx}>
+          <Box sx={segmentTrackSx}>
+            <Button
               type="button"
               onClick={() => setMode('raise_inspection')}
-              className={`min-h-[38px] rounded-lg text-xs font-semibold ${
-                mode === 'raise_inspection'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
-                  : 'text-slate-500'
-              }`}
+              sx={segmentBtnSx(mode === 'raise_inspection')}
             >
               Raise Inspection
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               onClick={() => setMode('ready_lot')}
-              className={`min-h-[38px] rounded-lg text-xs font-semibold ${
-                mode === 'ready_lot'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
-                  : 'text-slate-500'
-              }`}
+              sx={segmentBtnSx(mode === 'ready_lot')}
             >
               Ready Lot Submit
-            </button>
-          </div>
+            </Button>
+          </Box>
 
-          <div className="grid grid-cols-2 gap-2.5">
-            <label className="space-y-1">
-              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                PO Number *
-              </span>
-              <input
-                type="text"
+          <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.25 }}>
+            <Stack spacing={0.5} component="label">
+              <Typography sx={labelSx}>PO Number *</Typography>
+              <TextField
+                fullWidth
                 value={poNumber}
                 onChange={(e) => setPoNumber(e.target.value)}
-                className="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs tabular-nums"
+                className="tabular-nums"
+                sx={fieldSx}
               />
-            </label>
-            <label className="space-y-1">
-              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                ASN Reference
-              </span>
-              <input
-                type="text"
+            </Stack>
+            <Stack spacing={0.5} component="label">
+              <Typography sx={labelSx}>ASN Reference</Typography>
+              <TextField
+                fullWidth
                 value={asnNumber}
                 onChange={(e) => setAsnNumber(e.target.value)}
-                className="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs tabular-nums"
+                className="tabular-nums"
+                sx={fieldSx}
               />
-            </label>
-          </div>
+            </Stack>
+          </Box>
 
-          <div className="grid grid-cols-2 gap-2.5">
-            <label className="space-y-1">
-              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                Inspection Date
-              </span>
-              <input
-                type="text"
+          <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.25 }}>
+            <Stack spacing={0.5} component="label">
+              <Typography sx={labelSx}>Inspection Date</Typography>
+              <TextField
+                fullWidth
                 value={scheduledDate}
                 onChange={(e) => setScheduledDate(e.target.value)}
-                className="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs tabular-nums"
+                className="tabular-nums"
+                sx={fieldSx}
               />
-            </label>
-            <label className="space-y-1">
-              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                Lot Qty *
-              </span>
-              <input
+            </Stack>
+            <Stack spacing={0.5} component="label">
+              <Typography sx={labelSx}>Lot Qty *</Typography>
+              <TextField
+                fullWidth
                 type="number"
-                min={1}
+                inputProps={{ min: 1 }}
                 value={lotQty}
                 onChange={(e) => setLotQty(e.target.value)}
-                className="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs tabular-nums"
+                className="tabular-nums"
+                sx={fieldSx}
               />
-            </label>
-          </div>
+            </Stack>
+          </Box>
 
-          <label className="block space-y-1">
-            <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-              Plant Location
-            </span>
-            <input
-              type="text"
+          <Stack spacing={0.5} component="label">
+            <Typography sx={labelSx}>Plant Location</Typography>
+            <TextField
+              fullWidth
               value={plant}
               onChange={(e) => setPlant(e.target.value)}
-              className="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"
+              sx={fieldSx}
             />
-          </label>
+          </Stack>
 
-          <label className="block space-y-1">
-            <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-              QA Remarks
-            </span>
-            <textarea
+          <Stack spacing={0.5} component="label">
+            <Typography sx={labelSx}>QA Remarks</Typography>
+            <TextField
+              fullWidth
+              multiline
               rows={2}
               value={remarks}
               onChange={(e) => setRemarks(e.target.value)}
               placeholder="Batch readiness, test cert details..."
-              className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"
+              sx={{
+                '& .MuiOutlinedInput-root': {
+                  borderRadius: '12px',
+                  bgcolor: (theme) =>
+                    theme.palette.mode === 'dark' ? '#1e293b' : '#f8fafc',
+                  fontSize: 12,
+                },
+              }}
             />
-          </label>
+          </Stack>
 
           {error && (
-            <div className="p-2.5 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-xs">
+            <Box
+              sx={{
+                p: 1.25,
+                borderRadius: '12px',
+                bgcolor: (theme) =>
+                  theme.palette.mode === 'dark' ? 'rgba(69, 10, 10, 0.4)' : '#fef2f2',
+                color: (theme) => (theme.palette.mode === 'dark' ? '#fca5a5' : '#b91c1c'),
+                fontSize: 12,
+              }}
+            >
               {error}
-            </div>
+            </Box>
           )}
-        </div>
+        </Box>
 
-        <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-800 grid grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-h-[46px] rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold"
-          >
+        <Box sx={footerSx}>
+          <Button type="button" onClick={onClose} sx={cancelBtnSx}>
             Cancel
-          </button>
-          <button
-            type="button"
-            onClick={handleSubmit}
-            className="min-h-[46px] rounded-xl bg-blue-700 text-white text-xs font-semibold"
-          >
+          </Button>
+          <Button type="button" onClick={handleSubmit} sx={primaryBtnSx}>
             {mode === 'ready_lot' ? 'Submit Ready Lot' : 'Raise Inspection'}
-          </button>
-        </div>
-      </div>
-    </div>
+          </Button>
+        </Box>
+      </Paper>
+    </Box>
   );
 };
 
@@ -547,83 +694,89 @@ export const SendMessageSheet: React.FC<SendMessageSheetProps> = ({
   };
 
   return (
-    <div className="absolute inset-0 z-40 bg-slate-950/50 backdrop-blur-[2px] flex items-end justify-center">
-      <div className="w-full max-h-[82%] bg-white dark:bg-slate-900 rounded-t-[26px] border-t border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col">
-        <div className="px-4 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <span className="text-sm font-bold">Send PO Message</span>
-          <button
-            type="button"
-            onClick={onClose}
+    <Box sx={overlaySx}>
+      <Paper elevation={0} sx={{ ...sheetSx, maxHeight: '82%' }}>
+        <Box sx={headerSx}>
+          <Typography variant="body2" sx={{ fontWeight: 700 }}>
+            Send PO Message
+          </Typography>
+          <IconButton
             aria-label="Close compose message"
-            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-slate-500"
+            onClick={onClose}
+            sx={{ width: 44, height: 44, color: 'text.secondary' }}
           >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+            <X style={iconSm} />
+          </IconButton>
+        </Box>
 
-        <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-3 text-xs">
-          <label className="block space-y-1">
-            <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-              PO Reference
-            </span>
-            <input
-              type="text"
+        <Box sx={bodySx}>
+          <Stack spacing={0.5} component="label">
+            <Typography sx={labelSx}>PO Reference</Typography>
+            <TextField
+              fullWidth
               value={poNumber}
               onChange={(e) => setPoNumber(e.target.value)}
-              className="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs tabular-nums"
+              className="tabular-nums"
+              sx={fieldSx}
             />
-          </label>
-          <label className="block space-y-1">
-            <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-              Subject
-            </span>
-            <input
-              type="text"
+          </Stack>
+          <Stack spacing={0.5} component="label">
+            <Typography sx={labelSx}>Subject</Typography>
+            <TextField
+              fullWidth
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
               placeholder={`Dispatch / Schedule update for ${poNumber}`}
-              className="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"
+              sx={fieldSx}
             />
-          </label>
-          <label className="block space-y-1">
-            <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-              Message Body *
-            </span>
-            <textarea
+          </Stack>
+          <Stack spacing={0.5} component="label">
+            <Typography sx={labelSx}>Message Body *</Typography>
+            <TextField
+              fullWidth
+              multiline
               rows={3}
               value={body}
               onChange={(e) => setBody(e.target.value)}
               placeholder="Write message to Godrej procurement team..."
-              className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"
+              sx={{
+                '& .MuiOutlinedInput-root': {
+                  borderRadius: '12px',
+                  bgcolor: (theme) =>
+                    theme.palette.mode === 'dark' ? '#1e293b' : '#f8fafc',
+                  fontSize: 12,
+                },
+              }}
             />
-          </label>
+          </Stack>
 
           {error && (
-            <div className="p-2.5 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-xs">
+            <Box
+              sx={{
+                p: 1.25,
+                borderRadius: '12px',
+                bgcolor: (theme) =>
+                  theme.palette.mode === 'dark' ? 'rgba(69, 10, 10, 0.4)' : '#fef2f2',
+                color: (theme) => (theme.palette.mode === 'dark' ? '#fca5a5' : '#b91c1c'),
+                fontSize: 12,
+              }}
+            >
               {error}
-            </div>
+            </Box>
           )}
-        </div>
+        </Box>
 
-        <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-800 grid grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-h-[46px] rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold"
-          >
+        <Box sx={footerSx}>
+          <Button type="button" onClick={onClose} sx={cancelBtnSx}>
             Cancel
-          </button>
-          <button
-            type="button"
-            onClick={handleSend}
-            className="min-h-[46px] rounded-xl bg-blue-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5"
-          >
-            <Send className="w-3.5 h-3.5" />
+          </Button>
+          <Button type="button" onClick={handleSend} sx={primaryBtnSx}>
+            <Send style={iconXs} />
             Send Message
-          </button>
-        </div>
-      </div>
-    </div>
+          </Button>
+        </Box>
+      </Paper>
+    </Box>
   );
 };
 
@@ -638,51 +791,64 @@ export const PoInspectionModal: React.FC<PoInspectionModalProps> = ({
   details,
   onClose,
 }) => (
-  <div className="absolute inset-0 z-40 bg-slate-950/50 backdrop-blur-[2px] flex items-end justify-center">
-    <div className="w-full max-h-[75%] bg-white dark:bg-slate-900 rounded-t-[26px] border-t border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col">
-      <div className="px-4 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-        <div>
-          <div className="text-sm font-bold">Line-Item Inspection Details</div>
-          <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+  <Box sx={overlaySx}>
+    <Paper elevation={0} sx={{ ...sheetSx, maxHeight: '75%' }}>
+      <Box sx={headerSx}>
+        <Box>
+          <Typography variant="body2" sx={{ fontWeight: 700 }}>
+            Line-Item Inspection Details
+          </Typography>
+          <Typography className="tabular-nums" sx={{ fontSize: 11, color: 'text.secondary' }}>
             {poNumber}
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
+          </Typography>
+        </Box>
+        <IconButton
           aria-label="Close inspection details"
-          className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-slate-500"
+          onClick={onClose}
+          sx={{ width: 44, height: 44, color: 'text.secondary' }}
         >
-          <X className="w-4 h-4" />
-        </button>
-      </div>
-      <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-2.5 text-xs thin-scrollbar">
+          <X style={iconSm} />
+        </IconButton>
+      </Box>
+      <Box className="thin-scrollbar" sx={{ ...bodySx, gap: 1.25 }}>
         {details.length === 0 ? (
-          <div className="p-4 text-center text-slate-500 dark:text-slate-400">
+          <Box sx={{ p: 2, textAlign: 'center', color: 'text.secondary' }}>
             No inspection line items configured for this PO.
-          </div>
+          </Box>
         ) : (
           details.map((item) => (
-            <div
+            <Box
               key={item.lineItemId}
-              className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-1"
+              sx={{
+                p: 1.5,
+                borderRadius: '12px',
+                bgcolor: (theme) =>
+                  theme.palette.mode === 'dark' ? 'rgba(30, 41, 59, 0.7)' : '#f8fafc',
+                border: 1,
+                borderColor: MOBILE_BORDER,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 0.5,
+              }}
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-bold text-slate-900 dark:text-slate-100 truncate">
+              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
+                <Typography noWrap sx={{ fontWeight: 700 }}>
                   {item.materialName}
-                </span>
-                <span className="text-[11px] font-semibold text-blue-700 dark:text-blue-400 shrink-0">
+                </Typography>
+                <Typography
+                  sx={{ fontSize: 11, fontWeight: 600, color: 'primary.main', flexShrink: 0 }}
+                >
                   {item.status}
-                </span>
-              </div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                </Typography>
+              </Box>
+              <Typography className="tabular-nums" sx={{ fontSize: 11, color: 'text.secondary' }}>
                 {item.inspectionType} · {item.agency} · {item.scheduledDate}
-              </div>
-              <div className="text-[11px] text-slate-600 dark:text-slate-300">{item.remarks}</div>
-            </div>
+              </Typography>
+              <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{item.remarks}</Typography>
+            </Box>
           ))
         )}
-      </div>
-    </div>
-  </div>
+      </Box>
+    </Paper>
+  </Box>
 );

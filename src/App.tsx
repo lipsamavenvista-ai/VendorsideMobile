@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Moon, Sun } from 'lucide-react';
 import {
   CAPTURED_OTG_METRICS,
   MOBILE_SCREEN_INVENTORY,
@@ -31,7 +30,6 @@ import {
   PoStatus,
   PrimaryModule,
   PurchaseOrderRecord,
-  StudioTab,
   TransactionRecord,
   VendorMessage,
 } from './types/vendx';
@@ -39,9 +37,6 @@ import { MobileShell } from './components/mobile/MobileShell';
 import { TransactionRegisterMobile } from './components/mobile/TransactionRegisterMobile';
 import { OrderToGrnMobile } from './components/mobile/OrderToGrnMobile';
 import { AuctionMobile } from './components/mobile/AuctionMobile';
-import { DesignSystemView } from './components/workbench/DesignSystemView';
-import { ArchitectureView } from './components/workbench/ArchitectureView';
-import { ReactNativeView } from './components/workbench/ReactNativeView';
 import {
   getDefaultVendxApiHost,
   getStoredVendorSessionId,
@@ -79,10 +74,8 @@ import {
 } from './api/auctionApi';
 
 export default function App() {
-  const [studioTab, setStudioTab] = useState<StudioTab>('prototype');
-  const [studioDark, setStudioDark] = useState(false);
   const [mobileDark, setMobileDark] = useState(false);
-  const [platform, setPlatform] = useState<MobilePlatform>('ios');
+  const platform: MobilePlatform = 'ios';
   const [datasetMode, setDatasetMode] = useState<DatasetMode>('preview');
 
   const [activeScreen, setActiveScreen] = useState<MobileScreenId>('transaction-register');
@@ -247,15 +240,6 @@ export default function App() {
       void syncLiveAuctions(true);
     }
   }, [auctionHost]);
-
-  useEffect(() => {
-    const root = document.documentElement;
-    if (studioDark) {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-  }, [studioDark]);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -881,93 +865,32 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors">
-      {/* Clean 3-Zone Top Bar Contract */}
-      <header className="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
-        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-8">
-          {/* Zone 1: Single-line Brand Wordmark */}
-          <button
-            type="button"
-            onClick={() => setStudioTab('prototype')}
-            className="text-lg font-display font-extrabold tracking-tight whitespace-nowrap shrink-0"
-          >
-            Vend-X Mobile
-          </button>
-
-          {/* Zone 2: 4 Single-line Navigation Links */}
-          <nav
-            aria-label="Workspace sections"
-            className="flex items-center gap-6 overflow-x-auto no-scrollbar"
-          >
-            {(
-              [
-                { id: 'prototype', label: 'Prototype' },
-                { id: 'design-system', label: 'Design System' },
-                { id: 'architecture', label: 'UX Architecture' },
-                { id: 'react-native', label: 'React Native' },
-              ] as const
-            ).map((tab) => {
-              const active = studioTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setStudioTab(tab.id)}
-                  className={`py-2 text-sm font-medium whitespace-nowrap shrink-0 border-b-2 transition-colors ${
-                    active
-                      ? 'border-blue-700 dark:border-blue-400 text-slate-900 dark:text-slate-100 font-semibold'
-                      : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </nav>
-
-          {/* Zone 3: Single Primary Action */}
-          <button
-            type="button"
-            onClick={() => {
-              const next = !studioDark;
-              setStudioDark(next);
-              setMobileDark(next);
-            }}
-            className="min-h-[40px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold flex items-center gap-2 whitespace-nowrap shrink-0 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
-          >
-            {studioDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-            {studioDark ? 'Light Mode' : 'Dark Mode'}
-          </button>
-        </div>
-      </header>
-
-      {/* Main Content */}
-      {studioTab === 'prototype' && (
-        <div className="flex-1 w-full mx-auto px-4 py-6 flex justify-center items-center">
-          <MobileShell
-            platform={platform}
-            mobileDark={mobileDark}
-            onToggleMobileDark={() => setMobileDark((d) => !d)}
-            activeScreen={activeScreen}
-            activeModule={activeModule}
-            onNavigate={handleNavigate}
-            onBack={handleBack}
-            canGoBack={canGoBack}
-            screenTitle={getScreenTitle()}
-            unreadNotifications={3}
-            messages={messages}
-            otgModuleFlags={otgModuleFlags}
-            onLogoutOtg={handleLogoutOtg}
-            toastMessage={toastMessage}
-          >
-            {renderMobileBody()}
-          </MobileShell>
-        </div>
-      )}
-
-      {studioTab === 'design-system' && <DesignSystemView />}
-      {studioTab === 'architecture' && <ArchitectureView />}
-      {studioTab === 'react-native' && <ReactNativeView />}
+    <div
+      style={{
+        height: '100dvh',
+        width: '100%',
+        overflow: 'hidden',
+        background: mobileDark ? '#020617' : '#f8fafc',
+        color: mobileDark ? '#f1f5f9' : '#0f172a',
+      }}
+    >
+      <MobileShell
+        mobileDark={mobileDark}
+        onToggleMobileDark={() => setMobileDark((d) => !d)}
+        activeScreen={activeScreen}
+        activeModule={activeModule}
+        onNavigate={handleNavigate}
+        onBack={handleBack}
+        canGoBack={canGoBack}
+        screenTitle={getScreenTitle()}
+        unreadNotifications={3}
+        messages={messages}
+        otgModuleFlags={otgModuleFlags}
+        onLogoutOtg={handleLogoutOtg}
+        toastMessage={toastMessage}
+      >
+        {renderMobileBody()}
+      </MobileShell>
     </div>
   );
 }

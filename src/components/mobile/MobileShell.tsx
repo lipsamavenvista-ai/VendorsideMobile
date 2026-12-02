@@ -1,5 +1,25 @@
 import React from 'react';
 import {
+  AppBar,
+  Avatar,
+  Backdrop,
+  Box,
+  Button,
+  Divider,
+  Fab,
+  IconButton,
+  InputAdornment,
+  List,
+  ListItemButton,
+  ListItemIcon,
+  ListItemText,
+  Paper,
+  Snackbar,
+  TextField,
+  Toolbar,
+  Typography,
+} from '@mui/material';
+import {
   LogOut,
   Bell,
   ChevronLeft,
@@ -8,12 +28,8 @@ import {
   Mail,
   PackageCheck,
   Phone,
-  Plus,
   Search,
   ShieldCheck,
-  Wifi,
-  Battery,
-  Signal,
   X,
   ChevronRight,
   Moon,
@@ -29,15 +45,22 @@ import {
   Menu,
 } from 'lucide-react';
 import {
-  MobilePlatform,
   MobileScreenId,
   OtgModuleFlags,
   PrimaryModule,
   VendorMessage,
 } from '../../types/vendx';
+import { VendxMuiProvider } from '../../theme/VendxMuiProvider';
+import { MobileChromeProvider, useOverlayChromeController } from './MobileChromeContext';
+import {
+  MOBILE_BORDER,
+  mobileCardSx,
+  mobileDockPillSx,
+  mobileDockThumbSx,
+  mobileListScrollSx,
+} from './mobileChromeSx';
 
 interface MobileShellProps {
-  platform: MobilePlatform;
   mobileDark: boolean;
   onToggleMobileDark: () => void;
   activeScreen: MobileScreenId;
@@ -54,8 +77,10 @@ interface MobileShellProps {
   children: React.ReactNode;
 }
 
+const iconSx = { width: 21, height: 21 } as const;
+const smallIconSx = { width: 16, height: 16 } as const;
+
 export const MobileShell: React.FC<MobileShellProps> = ({
-  platform,
   mobileDark,
   onToggleMobileDark,
   activeScreen,
@@ -72,10 +97,15 @@ export const MobileShell: React.FC<MobileShellProps> = ({
 }) => {
   const [launcherOpen, setLauncherOpen] = React.useState(false);
   const [drawerSearch, setDrawerSearch] = React.useState('');
+  const [overlayOpen, setOverlayOpen] = React.useState(false);
+
+  const { reportOverlay, resetOverlays } = useOverlayChromeController(setOverlayOpen);
+  const chromeApi = React.useMemo(() => ({ reportOverlay }), [reportOverlay]);
 
   React.useEffect(() => {
     setLauncherOpen(false);
-  }, [activeScreen]);
+    resetOverlays();
+  }, [activeScreen, resetOverlays]);
 
   const activeDockTab = React.useMemo<'register' | 'otg' | 'alerts' | 'auctions'>(() => {
     if (activeScreen === 'notifications') return 'alerts';
@@ -102,6 +132,7 @@ export const MobileShell: React.FC<MobileShellProps> = ({
   const isDockTabActive = (tab: 'register' | 'otg' | 'alerts' | 'auctions') => activeDockTab === tab;
 
   const hideBottomNavbar =
+    overlayOpen ||
     activeScreen === 'transaction-detail' ||
     activeScreen === 'otg-po-detail' ||
     activeScreen === 'auction-detail';
@@ -113,31 +144,31 @@ export const MobileShell: React.FC<MobileShellProps> = ({
           label: 'Overview',
           screen: 'otg-dashboard' as MobileScreenId,
           module: 'otg' as PrimaryModule,
-          icon: <PackageCheck className="w-[21px] h-[21px]" strokeWidth={1.85} />,
+          icon: <PackageCheck style={iconSx} strokeWidth={1.85} />,
         },
         {
           label: 'Orders',
           screen: 'otg-purchase-orders' as MobileScreenId,
           module: 'otg' as PrimaryModule,
-          icon: <FileText className="w-[21px] h-[21px]" strokeWidth={1.85} />,
+          icon: <FileText style={iconSx} strokeWidth={1.85} />,
         },
         {
           label: 'Pend. ASN',
           screen: 'otg-pending-asn' as MobileScreenId,
           module: 'otg' as PrimaryModule,
-          icon: <Upload className="w-[21px] h-[21px]" strokeWidth={1.85} />,
+          icon: <Upload style={iconSx} strokeWidth={1.85} />,
         },
         {
           label: 'Schedules',
           screen: 'otg-delivery-schedules' as MobileScreenId,
           module: 'otg' as PrimaryModule,
-          icon: <CalendarClock className="w-[21px] h-[21px]" strokeWidth={1.85} />,
+          icon: <CalendarClock style={iconSx} strokeWidth={1.85} />,
         },
         {
           label: 'ASN',
           screen: 'otg-asn' as MobileScreenId,
           module: 'otg' as PrimaryModule,
-          icon: <Truck className="w-[21px] h-[21px]" strokeWidth={1.85} />,
+          icon: <Truck style={iconSx} strokeWidth={1.85} />,
         },
         ...(otgModuleFlags?.otgInspection !== 'N'
           ? [
@@ -145,19 +176,19 @@ export const MobileShell: React.FC<MobileShellProps> = ({
                 label: 'Ext. QA',
                 screen: 'otg-external-inspection' as MobileScreenId,
                 module: 'otg' as PrimaryModule,
-                icon: <ClipboardCheck className="w-[21px] h-[21px]" strokeWidth={1.85} />,
+                icon: <ClipboardCheck style={iconSx} strokeWidth={1.85} />,
               },
               {
                 label: 'Int. QA',
                 screen: 'otg-pending-internal-inspection' as MobileScreenId,
                 module: 'otg' as PrimaryModule,
-                icon: <ClipboardCheck className="w-[21px] h-[21px]" strokeWidth={1.85} />,
+                icon: <ClipboardCheck style={iconSx} strokeWidth={1.85} />,
               },
               {
                 label: 'Joint QA',
                 screen: 'otg-internal-joint-inspection' as MobileScreenId,
                 module: 'otg' as PrimaryModule,
-                icon: <ShieldCheck className="w-[21px] h-[21px]" strokeWidth={1.85} />,
+                icon: <ShieldCheck style={iconSx} strokeWidth={1.85} />,
               },
             ]
           : []),
@@ -165,25 +196,25 @@ export const MobileShell: React.FC<MobileShellProps> = ({
           label: 'Messages',
           screen: 'otg-messages' as MobileScreenId,
           module: 'otg' as PrimaryModule,
-          icon: <MessageSquare className="w-[21px] h-[21px]" strokeWidth={1.85} />,
+          icon: <MessageSquare style={iconSx} strokeWidth={1.85} />,
         },
         {
           label: 'Upload',
           screen: 'otg-upload' as MobileScreenId,
           module: 'otg' as PrimaryModule,
-          icon: <Upload className="w-[21px] h-[21px]" strokeWidth={1.85} />,
+          icon: <Upload style={iconSx} strokeWidth={1.85} />,
         },
         {
           label: 'Register',
           screen: 'transaction-register' as MobileScreenId,
           module: 'esourcing' as PrimaryModule,
-          icon: <FileSpreadsheet className="w-[21px] h-[21px]" strokeWidth={1.85} />,
+          icon: <FileSpreadsheet style={iconSx} strokeWidth={1.85} />,
         },
         {
           label: 'Directory',
           screen: 'more-drawer' as MobileScreenId,
           module: activeModule,
-          icon: <LayoutGrid className="w-[21px] h-[21px]" strokeWidth={1.85} />,
+          icon: <LayoutGrid style={iconSx} strokeWidth={1.85} />,
         },
       ];
     }
@@ -193,49 +224,49 @@ export const MobileShell: React.FC<MobileShellProps> = ({
         label: 'Register',
         screen: 'transaction-register' as MobileScreenId,
         module: 'esourcing' as PrimaryModule,
-        icon: <FileSpreadsheet className="w-[21px] h-[21px]" strokeWidth={1.85} />,
+        icon: <FileSpreadsheet style={iconSx} strokeWidth={1.85} />,
       },
       {
         label: 'Order to GRN',
         screen: 'otg-dashboard' as MobileScreenId,
         module: 'otg' as PrimaryModule,
-        icon: <PackageCheck className="w-[21px] h-[21px]" strokeWidth={1.85} />,
+        icon: <PackageCheck style={iconSx} strokeWidth={1.85} />,
       },
       {
         label: 'Auctions',
         screen: 'auction-list' as MobileScreenId,
         module: 'auction' as PrimaryModule,
-        icon: <Gavel className="w-[21px] h-[21px]" strokeWidth={1.85} />,
+        icon: <Gavel style={iconSx} strokeWidth={1.85} />,
       },
       {
         label: 'Alerts',
         screen: 'notifications' as MobileScreenId,
         module: activeModule,
-        icon: <Bell className="w-[21px] h-[21px]" strokeWidth={1.85} />,
+        icon: <Bell style={iconSx} strokeWidth={1.85} />,
       },
       {
         label: 'All Modules',
         screen: 'more-drawer' as MobileScreenId,
         module: activeModule,
-        icon: <LayoutGrid className="w-[21px] h-[21px]" strokeWidth={1.85} />,
+        icon: <LayoutGrid style={iconSx} strokeWidth={1.85} />,
       },
       {
         label: 'Messages',
         screen: 'otg-messages' as MobileScreenId,
         module: 'otg' as PrimaryModule,
-        icon: <MessageSquare className="w-[21px] h-[21px]" strokeWidth={1.85} />,
+        icon: <MessageSquare style={iconSx} strokeWidth={1.85} />,
       },
       {
         label: 'Upload',
         screen: 'otg-upload' as MobileScreenId,
         module: 'otg' as PrimaryModule,
-        icon: <Upload className="w-[21px] h-[21px]" strokeWidth={1.85} />,
+        icon: <Upload style={iconSx} strokeWidth={1.85} />,
       },
       {
         label: 'Account',
         screen: 'account-profile' as MobileScreenId,
         module: activeModule,
-        icon: <User className="w-[21px] h-[21px]" strokeWidth={1.85} />,
+        icon: <User style={iconSx} strokeWidth={1.85} />,
       },
     ];
   }, [activeModule, activeScreen, otgModuleFlags]);
@@ -253,7 +284,7 @@ export const MobileShell: React.FC<MobileShellProps> = ({
       label: 'Transaction Register',
       screen: 'transaction-register',
       module: 'esourcing',
-      icon: <FileSpreadsheet className="w-4 h-4" />,
+      icon: <FileSpreadsheet style={smallIconSx} />,
       meta: 'RFQs & Quotations',
     },
     {
@@ -261,7 +292,7 @@ export const MobileShell: React.FC<MobileShellProps> = ({
       label: 'Auctions (Ongoing & Completed)',
       screen: 'auction-list',
       module: 'auction',
-      icon: <Gavel className="w-4 h-4" />,
+      icon: <Gavel style={smallIconSx} />,
       meta: 'Reverse & R2A',
     },
     {
@@ -269,7 +300,7 @@ export const MobileShell: React.FC<MobileShellProps> = ({
       label: 'OTG Dashboard',
       screen: 'otg-dashboard',
       module: 'otg',
-      icon: <PackageCheck className="w-4 h-4" />,
+      icon: <PackageCheck style={smallIconSx} />,
       meta: 'PO, DS, ASN KPIs',
     },
     {
@@ -277,7 +308,7 @@ export const MobileShell: React.FC<MobileShellProps> = ({
       label: 'Purchase Order',
       screen: 'otg-purchase-orders',
       module: 'otg',
-      icon: <FileText className="w-4 h-4" />,
+      icon: <FileText style={smallIconSx} />,
       meta: '79 total · 65 pending',
     },
     {
@@ -285,7 +316,7 @@ export const MobileShell: React.FC<MobileShellProps> = ({
       label: otgModuleFlags?.invoiceRegister === 'Y' ? 'Pending ASN and Invoices' : 'Pending ASN',
       screen: 'otg-pending-asn',
       module: 'otg',
-      icon: <Upload className="w-4 h-4" />,
+      icon: <Upload style={smallIconSx} />,
       meta: '73 pending lines',
     },
     {
@@ -293,7 +324,7 @@ export const MobileShell: React.FC<MobileShellProps> = ({
       label: 'Delivery Schedules',
       screen: 'otg-delivery-schedules',
       module: 'otg',
-      icon: <CalendarClock className="w-4 h-4" />,
+      icon: <CalendarClock style={smallIconSx} />,
       meta: '25 overdue',
     },
     ...(otgModuleFlags?.otgInspection !== 'N'
@@ -303,7 +334,7 @@ export const MobileShell: React.FC<MobileShellProps> = ({
             label: 'External Inspection Register',
             screen: 'otg-external-inspection' as MobileScreenId,
             module: 'otg' as PrimaryModule,
-            icon: <ClipboardCheck className="w-4 h-4" />,
+            icon: <ClipboardCheck style={smallIconSx} />,
             meta: '0 pending',
           },
         ]
@@ -313,7 +344,7 @@ export const MobileShell: React.FC<MobileShellProps> = ({
       label: 'ASN Management',
       screen: 'otg-asn',
       module: 'otg',
-      icon: <Truck className="w-4 h-4" />,
+      icon: <Truck style={smallIconSx} />,
       meta: '33 active · 73 pending',
     },
     ...(otgModuleFlags?.otgInspection !== 'N'
@@ -323,7 +354,7 @@ export const MobileShell: React.FC<MobileShellProps> = ({
             label: 'Pending Internal Inspection',
             screen: 'otg-pending-internal-inspection' as MobileScreenId,
             module: 'otg' as PrimaryModule,
-            icon: <ClipboardCheck className="w-4 h-4" />,
+            icon: <ClipboardCheck style={smallIconSx} />,
             meta: '0 pending',
           },
           {
@@ -331,7 +362,7 @@ export const MobileShell: React.FC<MobileShellProps> = ({
             label: 'Internal & Joint Inspection',
             screen: 'otg-internal-joint-inspection' as MobileScreenId,
             module: 'otg' as PrimaryModule,
-            icon: <ShieldCheck className="w-4 h-4" />,
+            icon: <ShieldCheck style={smallIconSx} />,
             meta: 'QA log',
           },
         ]
@@ -341,7 +372,7 @@ export const MobileShell: React.FC<MobileShellProps> = ({
       label: 'Messages',
       screen: 'otg-messages',
       module: 'otg',
-      icon: <MessageSquare className="w-4 h-4" />,
+      icon: <MessageSquare style={smallIconSx} />,
       meta: 'Buyer desk',
     },
     {
@@ -349,7 +380,7 @@ export const MobileShell: React.FC<MobileShellProps> = ({
       label: 'Upload',
       screen: 'otg-upload',
       module: 'otg',
-      icon: <Upload className="w-4 h-4" />,
+      icon: <Upload style={smallIconSx} />,
       meta: 'Invoices & Docs',
     },
   ];
@@ -367,512 +398,771 @@ export const MobileShell: React.FC<MobileShellProps> = ({
     onNavigate(screen, module);
   };
 
+  const moduleLabel =
+    activeModule === 'esourcing'
+      ? 'E-Sourcing'
+      : activeModule === 'otg'
+        ? 'Order to GRN'
+        : 'Auction';
+
+  const cardSx = {
+    ...mobileCardSx,
+    overflow: 'hidden',
+  } as const;
+
+  const scrollPaneSx = {
+    ...mobileListScrollSx,
+    pt: 2,
+    gap: 2,
+  } as const;
+
   const renderInnerView = () => {
     if (activeScreen === 'more-drawer') {
       return (
-        <div className="flex-1 overflow-y-auto px-4 pt-4 pb-28 space-y-5 thin-scrollbar">
-          <div>
-            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+        <Box className="thin-scrollbar" sx={scrollPaneSx}>
+          <Box>
+            <Typography variant="overline" color="text.secondary">
               All Vend-X Modules
-            </p>
-            <h2 className="text-lg font-bold tracking-tight mt-0.5">Module Directory</h2>
-          </div>
+            </Typography>
+            <Typography variant="h6" sx={{ fontWeight: 700, letterSpacing: '-0.02em', mt: 0.25 }}>
+              Module Directory
+            </Typography>
+          </Box>
 
-          <div className="relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={drawerSearch}
-              onChange={(e) => setDrawerSearch(e.target.value)}
-              placeholder="Search module or workflow..."
-              className="w-full h-11 pl-9 pr-9 rounded-xl text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600/30"
-            />
-            {drawerSearch && (
-              <button
-                type="button"
-                onClick={() => setDrawerSearch('')}
-                aria-label="Clear module search"
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-400"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
-          </div>
+          <TextField
+            fullWidth
+            value={drawerSearch}
+            onChange={(e) => setDrawerSearch(e.target.value)}
+            placeholder="Search module or workflow..."
+            slotProps={{
+              input: {
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <Search style={{ width: 16, height: 16, opacity: 0.55 }} />
+                  </InputAdornment>
+                ),
+                endAdornment: drawerSearch ? (
+                  <InputAdornment position="end">
+                    <IconButton
+                      size="small"
+                      aria-label="Clear module search"
+                      onClick={() => setDrawerSearch('')}
+                    >
+                      <X style={smallIconSx} />
+                    </IconButton>
+                  </InputAdornment>
+                ) : undefined,
+                sx: { height: 44 },
+              },
+            }}
+          />
 
           {groupedSections.map((sectionName) => {
             const sectionItems = filteredDrawer.filter((i) => i.section === sectionName);
             if (sectionItems.length === 0) return null;
             return (
-              <div key={sectionName} className="space-y-2">
-                <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400 px-1">
+              <Box key={sectionName} sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  sx={{ fontWeight: 600, px: 0.5 }}
+                >
                   {sectionName}
-                </h3>
-                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl divide-y divide-slate-100 dark:divide-slate-800/80 overflow-hidden">
-                  {sectionItems.map((item) => (
-                    <button
-                      key={item.screen}
-                      type="button"
-                      onClick={() => handleSelectScreen(item.screen, item.module)}
-                      className="w-full min-h-[54px] px-3.5 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-blue-700 dark:text-blue-400 flex items-center justify-center shrink-0">
-                          {item.icon}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
-                            {item.label}
-                          </div>
-                          {item.meta && (
-                            <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                              {item.meta}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                      <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
-                    </button>
-                  ))}
-                </div>
-              </div>
+                </Typography>
+                <Paper sx={cardSx}>
+                  <List disablePadding>
+                    {sectionItems.map((item, idx) => (
+                      <React.Fragment key={item.screen}>
+                        {idx > 0 && <Divider />}
+                        <ListItemButton
+                          onClick={() => handleSelectScreen(item.screen, item.module)}
+                          sx={{ minHeight: 54, px: 1.75, py: 1.25 }}
+                        >
+                          <ListItemIcon sx={{ minWidth: 48 }}>
+                            <Box
+                              sx={{
+                                width: 36,
+                                height: 36,
+                                borderRadius: '12px',
+                                bgcolor: (t) =>
+                                  t.palette.mode === 'dark' ? 'grey.800' : 'grey.100',
+                                color: 'primary.main',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                              }}
+                            >
+                              {item.icon}
+                            </Box>
+                          </ListItemIcon>
+                          <ListItemText
+                            primary={item.label}
+                            secondary={item.meta}
+                            slotProps={{
+                              primary: {
+                                variant: 'body2',
+                                noWrap: true,
+                                sx: { fontWeight: 500 },
+                              },
+                              secondary: {
+                                variant: 'caption',
+                                noWrap: true,
+                              },
+                            }}
+                          />
+                          <ChevronRight style={{ width: 16, height: 16, opacity: 0.45 }} />
+                        </ListItemButton>
+                      </React.Fragment>
+                    ))}
+                  </List>
+                </Paper>
+              </Box>
             );
           })}
 
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="text-xs text-slate-500 dark:text-slate-400">Tenant & Session</div>
-                <div className="text-sm font-semibold mt-0.5">Godrej · Vendor Account (R)</div>
-              </div>
-              <button
-                type="button"
+          <Paper sx={{ ...cardSx, p: 2 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Box>
+                <Typography variant="caption" color="text.secondary">
+                  Tenant & Session
+                </Typography>
+                <Typography variant="body2" sx={{ fontWeight: 600, mt: 0.25 }}>
+                  Godrej · Vendor Account (R)
+                </Typography>
+              </Box>
+              <Button
+                size="small"
                 onClick={() => handleSelectScreen('account-profile')}
-                className="min-h-[44px] px-3 text-xs font-semibold text-blue-700 dark:text-blue-400"
+                sx={{ minHeight: 44, fontWeight: 600 }}
               >
                 Account
-              </button>
-            </div>
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 space-y-1">
-              <div className="flex items-center gap-2">
-                <Mail className="w-3.5 h-3.5" />
-                <span>helpdesk@mavenvista.com</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Phone className="w-3.5 h-3.5" />
-                <span className="tabular-nums">91-9033034314</span>
-              </div>
-              <div className="pt-1 text-[11px] text-slate-400">
+              </Button>
+            </Box>
+            <Divider sx={{ my: 1.5 }} />
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Mail style={{ width: 14, height: 14 }} />
+                <Typography variant="caption" color="text.secondary">
+                  helpdesk@mavenvista.com
+                </Typography>
+              </Box>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Phone style={{ width: 14, height: 14 }} />
+                <Typography variant="caption" color="text.secondary" className="tabular-nums">
+                  91-9033034314
+                </Typography>
+              </Box>
+              <Typography variant="caption" color="text.disabled" sx={{ pt: 0.5, fontSize: 11 }}>
                 Copyright © 2000-2026 MavenVista Technologies Pvt. Ltd.
-              </div>
-            </div>
-          </div>
-        </div>
+              </Typography>
+            </Box>
+          </Paper>
+        </Box>
       );
     }
 
     if (activeScreen === 'notifications') {
       return (
-        <div className="flex-1 overflow-y-auto px-4 pt-4 pb-28 space-y-4 thin-scrollbar">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold tracking-tight">Notifications</h2>
-            <span className="text-xs text-slate-500 dark:text-slate-400">
+        <Box className="thin-scrollbar" sx={scrollPaneSx}>
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Typography variant="h6" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>
+              Notifications
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
               {unreadNotifications} unread
-            </span>
-          </div>
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl divide-y divide-slate-100 dark:divide-slate-800">
-            <button
-              type="button"
-              onClick={() => handleSelectScreen('otg-delivery-schedules', 'otg')}
-              className="w-full p-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors space-y-1"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-red-700 dark:text-red-400">
-                  Overdue Schedule Alert
-                </span>
-                <span className="text-[11px] text-slate-400 tabular-nums">Just now</span>
-              </div>
-              <div className="text-sm font-medium">25 Delivery Schedules are overdue</div>
-              <div className="text-xs text-slate-500 dark:text-slate-400">
-                Order to GRN · Tap to inspect overdue schedule queue
-              </div>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSelectScreen('otg-purchase-orders', 'otg')}
-              className="w-full p-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors space-y-1"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-amber-700 dark:text-amber-400">
-                  PO Action Required
-                </span>
-                <span className="text-[11px] text-slate-400 tabular-nums">Today</span>
-              </div>
-              <div className="text-sm font-medium">65 Purchase Orders pending acceptance</div>
-              <div className="text-xs text-slate-500 dark:text-slate-400">
-                73 shipments pending ASN creation
-              </div>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSelectScreen('otg-asn', 'otg')}
-              className="w-full p-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors space-y-1"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-sky-700 dark:text-sky-400">
-                  ASN Lifecycle Update
-                </span>
-                <span className="text-[11px] text-slate-400 tabular-nums">Yesterday</span>
-              </div>
-              <div className="text-sm font-medium">22 ASNs Pending for RR · 9 In transit</div>
-              <div className="text-xs text-slate-500 dark:text-slate-400">
-                2 GRNs created successfully
-              </div>
-            </button>
-          </div>
-        </div>
+            </Typography>
+          </Box>
+          <Paper sx={cardSx}>
+            <List disablePadding>
+              <ListItemButton
+                onClick={() => handleSelectScreen('otg-delivery-schedules', 'otg')}
+                sx={{ flexDirection: 'column', alignItems: 'stretch', p: 2, gap: 0.5 }}
+              >
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
+                  <Typography variant="caption" color="error.main" sx={{ fontWeight: 600 }}>
+                    Overdue Schedule Alert
+                  </Typography>
+                  <Typography variant="caption" color="text.disabled" className="tabular-nums">
+                    Just now
+                  </Typography>
+                </Box>
+                <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                  25 Delivery Schedules are overdue
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  Order to GRN · Tap to inspect overdue schedule queue
+                </Typography>
+              </ListItemButton>
+              <Divider />
+              <ListItemButton
+                onClick={() => handleSelectScreen('otg-purchase-orders', 'otg')}
+                sx={{ flexDirection: 'column', alignItems: 'stretch', p: 2, gap: 0.5 }}
+              >
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
+                  <Typography variant="caption" color="warning.main" sx={{ fontWeight: 600 }}>
+                    PO Action Required
+                  </Typography>
+                  <Typography variant="caption" color="text.disabled" className="tabular-nums">
+                    Today
+                  </Typography>
+                </Box>
+                <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                  65 Purchase Orders pending acceptance
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  73 shipments pending ASN creation
+                </Typography>
+              </ListItemButton>
+              <Divider />
+              <ListItemButton
+                onClick={() => handleSelectScreen('otg-asn', 'otg')}
+                sx={{ flexDirection: 'column', alignItems: 'stretch', p: 2, gap: 0.5 }}
+              >
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
+                  <Typography variant="caption" color="info.main" sx={{ fontWeight: 600 }}>
+                    ASN Lifecycle Update
+                  </Typography>
+                  <Typography variant="caption" color="text.disabled" className="tabular-nums">
+                    Yesterday
+                  </Typography>
+                </Box>
+                <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                  22 ASNs Pending for RR · 9 In transit
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  2 GRNs created successfully
+                </Typography>
+              </ListItemButton>
+            </List>
+          </Paper>
+        </Box>
       );
     }
 
     if (activeScreen === 'account-profile') {
       return (
-        <div className="flex-1 overflow-y-auto px-4 pt-4 pb-28 space-y-4 thin-scrollbar">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-full bg-blue-700 text-white font-bold text-lg flex items-center justify-center shrink-0">
-              R
-            </div>
-            <div className="min-w-0">
-              <div className="text-base font-bold truncate">Vendor Representative (R)</div>
-              <div className="text-xs text-slate-500 dark:text-slate-400">
-                Buyer Organization: Godrej · Session Active
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl divide-y divide-slate-100 dark:divide-slate-800">
-            <button
-              type="button"
-              onClick={onToggleMobileDark}
-              className="w-full min-h-[52px] px-4 flex items-center justify-between text-sm"
+        <Box className="thin-scrollbar" sx={scrollPaneSx}>
+          <Paper sx={{ ...cardSx, p: 2, display: 'flex', alignItems: 'center', gap: 1.75 }}>
+            <Avatar
+              sx={{
+                width: 48,
+                height: 48,
+                bgcolor: 'primary.dark',
+                fontWeight: 700,
+                fontSize: '1.125rem',
+              }}
             >
-              <span className="flex items-center gap-2.5 font-medium">
-                {mobileDark ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
-                Mobile Theme
-              </span>
-              <span className="text-xs font-semibold text-blue-700 dark:text-blue-400">
-                {mobileDark ? 'Dark' : 'Light'}
-              </span>
-            </button>
-            <div className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400 space-y-1">
-              <div className="font-semibold text-slate-700 dark:text-slate-200">
-                Role & Module Permissions
-              </div>
-              <div>E-Sourcing · Order to GRN · Reverse & R2A Auctions</div>
-            </div>
-            <div className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400 space-y-1">
-              <div className="font-semibold text-slate-700 dark:text-slate-200">
-                MavenVista Support Desk
-              </div>
-              <div>helpdesk@mavenvista.com · 91-9033034314</div>
-            </div>
-            {onLogoutOtg && (
-              <button
-                type="button"
-                onClick={onLogoutOtg}
-                className="w-full min-h-[50px] px-4 flex items-center justify-between text-xs font-semibold text-red-700 dark:text-red-400"
-              >
-                <span className="flex items-center gap-2">
-                  <LogOut className="w-4 h-4" />
-                  Sign Out OTG Session
-                </span>
-                <span>/otg/logout</span>
-              </button>
-            )}
-          </div>
-        </div>
+              R
+            </Avatar>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography variant="subtitle1" sx={{ fontWeight: 700 }} noWrap>
+                Vendor Representative (R)
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                Buyer Organization: Godrej · Session Active
+              </Typography>
+            </Box>
+          </Paper>
+
+          <Paper sx={cardSx}>
+            <List disablePadding>
+              <ListItemButton onClick={onToggleMobileDark} sx={{ minHeight: 52, px: 2 }}>
+                <ListItemIcon sx={{ minWidth: 36 }}>
+                  {mobileDark ? <Moon style={smallIconSx} /> : <Sun style={smallIconSx} />}
+                </ListItemIcon>
+                <ListItemText
+                  primary="Mobile Theme"
+                  slotProps={{ primary: { variant: 'body2', sx: { fontWeight: 500 } } }}
+                />
+                <Typography variant="caption" color="primary.main" sx={{ fontWeight: 600 }}>
+                  {mobileDark ? 'Dark' : 'Light'}
+                </Typography>
+              </ListItemButton>
+              <Divider />
+              <Box sx={{ px: 2, py: 1.5 }}>
+                <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.primary' }}>
+                  Role & Module Permissions
+                </Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                  E-Sourcing · Order to GRN · Reverse & R2A Auctions
+                </Typography>
+              </Box>
+              <Divider />
+              <Box sx={{ px: 2, py: 1.5 }}>
+                <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.primary' }}>
+                  MavenVista Support Desk
+                </Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                  helpdesk@mavenvista.com · 91-9033034314
+                </Typography>
+              </Box>
+              {onLogoutOtg && (
+                <>
+                  <Divider />
+                  <ListItemButton onClick={onLogoutOtg} sx={{ minHeight: 50, px: 2 }}>
+                    <ListItemIcon sx={{ minWidth: 32, color: 'error.main' }}>
+                      <LogOut style={smallIconSx} />
+                    </ListItemIcon>
+                    <ListItemText
+                      primary="Sign Out OTG Session"
+                      slotProps={{
+                        primary: {
+                          variant: 'caption',
+                          color: 'error.main',
+                          sx: { fontWeight: 600 },
+                        },
+                      }}
+                    />
+                    <Typography variant="caption" color="error.main">
+                      /otg/logout
+                    </Typography>
+                  </ListItemButton>
+                </>
+              )}
+            </List>
+          </Paper>
+        </Box>
       );
     }
 
     return children;
   };
 
+  const showOtgMenu = activeModule === 'otg' || activeScreen.startsWith('otg-');
+
   return (
-    <div className={mobileDark ? 'dark' : ''}>
-      <div
-        className={`relative mx-auto w-[378px] sm:w-[392px] h-[790px] flex flex-col overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors ${
-          platform === 'ios'
-            ? 'rounded-[46px] border-[10px] border-slate-900 dark:border-slate-800 shadow-2xl'
-            : 'rounded-[32px] border-[9px] border-slate-800 dark:border-slate-700 shadow-2xl'
-        }`}
+    <VendxMuiProvider darkMode={mobileDark}>
+      <MobileChromeProvider value={chromeApi}>
+      <Box
+        className={mobileDark ? 'dark' : undefined}
+        sx={{
+          position: 'relative',
+          width: '100%',
+          height: '100dvh',
+          maxWidth: 430,
+          mx: 'auto',
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden',
+          bgcolor: 'background.default',
+          color: 'text.primary',
+          transition: 'background-color 0.2s ease, color 0.2s ease',
+        }}
       >
-        {/* Native Status Bar */}
-        <div className="shrink-0 h-11 px-6 flex items-center justify-between bg-white/95 dark:bg-slate-900/95 text-[11px] font-semibold select-none">
-          <span className="tabular-nums">12:04</span>
-          {platform === 'ios' ? (
-            <div className="w-24 h-6 rounded-full bg-slate-950 dark:bg-black flex items-center justify-end pr-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-slate-800 border border-slate-700" />
-            </div>
-          ) : (
-            <div className="w-3.5 h-3.5 rounded-full bg-slate-950 dark:bg-black" />
-          )}
-          <div className="flex items-center gap-1.5 text-slate-700 dark:text-slate-200">
-            <Signal className="w-3.5 h-3.5" />
-            <Wifi className="w-3.5 h-3.5" />
-            <Battery className="w-4 h-4" />
-          </div>
-        </div>
+        <AppBar
+          position="static"
+          sx={{
+            flexShrink: 0,
+            bgcolor: 'background.paper',
+            color: 'text.primary',
+            borderBottom: '1px solid',
+            borderColor: 'grey.200',
+            boxShadow: 'none',
+            pt: 'env(safe-area-inset-top)',
+          }}
+        >
+          <Toolbar
+            disableGutters
+            sx={{
+              minHeight: 52,
+              height: 52,
+              px: 1.5,
+              gap: 1,
+              justifyContent: 'space-between',
+            }}
+          >
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
+              {canGoBack && onBack ? (
+                <IconButton
+                  onClick={onBack}
+                  aria-label="Go back"
+                  sx={{ width: 44, height: 44, ml: -0.75 }}
+                >
+                  <ChevronLeft style={{ width: 20, height: 20 }} />
+                </IconButton>
+              ) : (
+                <IconButton
+                  onClick={() => handleSelectScreen('more-drawer')}
+                  aria-label="Open module directory"
+                  sx={{ width: 44, height: 44, ml: -0.5, borderRadius: '12px' }}
+                >
+                  <Typography
+                    component="span"
+                    sx={{
+                      fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif",
+                      fontWeight: 800,
+                      fontSize: 14,
+                      letterSpacing: '-0.02em',
+                    }}
+                  >
+                    VEND
+                    <Box component="span" sx={{ color: 'primary.main' }}>
+                      X
+                    </Box>
+                  </Typography>
+                </IconButton>
+              )}
+              <Box key={screenTitle} className="animate-fade-in" sx={{ minWidth: 0 }}>
+                <Typography
+                  variant="overline"
+                  color="text.secondary"
+                  sx={{ display: 'block', lineHeight: 1, fontSize: 10 }}
+                  noWrap
+                >
+                  {moduleLabel}
+                </Typography>
+                <Typography
+                  variant="body2"
+                  sx={{ fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.2, mt: 0.25 }}
+                  noWrap
+                >
+                  {screenTitle}
+                </Typography>
+              </Box>
+            </Box>
 
-        {/* Sticky Mobile Top App Bar (52px) */}
-        <header className="shrink-0 h-[52px] px-3 flex items-center justify-between gap-2 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 z-20 transition-colors duration-200">
-          <div className="flex items-center gap-1.5 min-w-0">
-            {canGoBack && onBack ? (
-              <button
-                type="button"
-                onClick={onBack}
-                aria-label="Go back"
-                className="min-w-[44px] min-h-[44px] -ml-1.5 flex items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-all duration-200 active:scale-90"
-              >
-                <ChevronLeft className="w-5 h-5 transition-transform duration-200" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => handleSelectScreen('more-drawer')}
-                aria-label="Open module directory"
-                className="min-w-[44px] min-h-[44px] -ml-1 flex items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-all duration-200 active:scale-95"
-              >
-                <span className="font-display font-extrabold text-sm tracking-tight">
-                  VEND<span className="text-blue-600 dark:text-blue-400">X</span>
-                </span>
-              </button>
-            )}
-            <div key={screenTitle} className="min-w-0 animate-fade-in">
-              <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400 leading-none truncate transition-colors duration-200">
-                {activeModule === 'esourcing'
-                  ? 'E-Sourcing'
-                  : activeModule === 'otg'
-                  ? 'Order to GRN'
-                  : 'Auction'}
-              </div>
-              <div className="text-sm font-bold tracking-tight truncate leading-tight mt-0.5">
-                {screenTitle}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
+            <IconButton
               onClick={() => handleSelectScreen('account-profile')}
               aria-label="Godrej vendor profile"
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              sx={{ width: 44, height: 44 }}
             >
-              <span className="w-7 h-7 rounded-full bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-bold flex items-center justify-center">
-                R
-              </span>
-            </button>
-          </div>
-        </header>
-
-        {/* Scrollable Screen Body */}
-        <main className="relative flex-1 flex flex-col min-h-0 overflow-hidden">
-          <div key={activeScreen} className="flex-1 flex flex-col min-h-0 overflow-hidden animate-fade-in">
-            {renderInnerView()}
-          </div>
-
-          {/* Non-intrusive Toast Notification */}
-          {toastMessage && (
-            <div
-              className={`absolute left-3 right-3 z-40 pointer-events-none flex justify-center ${
-                hideBottomNavbar ? 'bottom-[96px]' : 'bottom-[136px]'
-              }`}
-            >
-              <div className="px-3.5 py-2.5 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-medium shadow-lg">
-                {toastMessage}
-              </div>
-            </div>
-          )}
-
-          {/* Scrim + White Frosted 4-Column Squircle Grid Menu (Triggered by Menu button) */}
-          {!hideBottomNavbar && launcherOpen && (
-            <>
-              <button
-                type="button"
-                aria-label="Close quick module launcher"
-                onClick={() => setLauncherOpen(false)}
-                className="absolute inset-0 z-25 bg-slate-950/15 dark:bg-black/45 backdrop-blur-[2px] transition-opacity duration-150"
-              />
-
-              <div
-                className="absolute bottom-[88px] left-3.5 right-3.5 z-30 rounded-[28px] bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl border border-slate-200/90 dark:border-slate-700/80 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.22)] p-3.5 transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]"
+              <Avatar
+                sx={{
+                  width: 28,
+                  height: 28,
+                  bgcolor: 'text.primary',
+                  color: 'background.paper',
+                  fontSize: 12,
+                  fontWeight: 700,
+                }}
               >
-                <div className="grid grid-cols-4 gap-x-2 gap-y-3">
-                  {quickGridItems.map((item) => {
-                    const active = activeScreen === item.screen;
-                    return (
-                      <button
-                        key={item.screen}
-                        type="button"
-                        onClick={() => handleSelectScreen(item.screen, item.module)}
-                        className="flex flex-col items-center justify-start min-h-[70px] group focus-visible:outline-none"
-                      >
-                        <div
-                          className={`w-[54px] h-[54px] rounded-[16px] flex items-center justify-center transition-all duration-150 ${
-                            active
-                              ? 'bg-slate-200 dark:bg-slate-700 text-slate-950 dark:text-white ring-1 ring-slate-300 dark:ring-slate-600'
-                              : 'bg-slate-100/90 dark:bg-slate-800/85 text-slate-800 dark:text-slate-100 group-hover:bg-slate-200/75 dark:group-hover:bg-slate-700/80 group-active:scale-95'
-                          }`}
-                        >
-                          {item.icon}
-                        </div>
-                        <span
-                          className={`text-[11px] mt-1.5 leading-tight text-center truncate w-full px-0.5 ${
-                            active
-                              ? 'font-semibold text-slate-950 dark:text-white'
-                              : 'font-medium text-slate-700 dark:text-slate-300'
-                          }`}
-                        >
-                          {item.label}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </>
+                R
+              </Avatar>
+            </IconButton>
+          </Toolbar>
+        </AppBar>
+
+        <Box
+          component="main"
+          sx={{
+            position: 'relative',
+            flex: 1,
+            display: 'flex',
+            flexDirection: 'column',
+            minHeight: 0,
+            overflow: 'hidden',
+            // Keep screen overlays above the floating dock while a sheet is open.
+            zIndex: hideBottomNavbar ? 40 : 0,
+          }}
+        >
+          <Box
+            key={activeScreen}
+            className="animate-fade-in"
+            sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }}
+          >
+            {renderInnerView()}
+          </Box>
+
+          <Snackbar
+            open={Boolean(toastMessage)}
+            message={toastMessage ?? ''}
+            anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+            sx={{
+              position: 'absolute',
+              bottom: hideBottomNavbar ? 96 : 136,
+              left: 12,
+              right: 12,
+              width: 'auto',
+              '& .MuiSnackbarContent-root': {
+                justifyContent: 'center',
+                bgcolor: (t) => (t.palette.mode === 'dark' ? '#f1f5f9' : '#0f172a'),
+                color: (t) => (t.palette.mode === 'dark' ? '#0f172a' : '#ffffff'),
+                fontSize: 12,
+                fontWeight: 500,
+                boxShadow: 6,
+              },
+            }}
+          />
+
+          {!hideBottomNavbar && (
+            <Backdrop
+              open={launcherOpen}
+              onClick={() => setLauncherOpen(false)}
+              sx={{
+                position: 'absolute',
+                zIndex: 25,
+                bgcolor: (t) =>
+                  t.palette.mode === 'dark' ? 'rgba(0,0,0,0.45)' : 'rgba(15,23,42,0.15)',
+                backdropFilter: 'blur(2px)',
+              }}
+            />
           )}
 
-          {/* Floating White Frosted Navigation Dock + Detached Circular Action Button */}
-          {!hideBottomNavbar && (
-          <nav
-            aria-label="Primary mobile navigation"
-            className={`absolute left-3.5 right-3.5 z-30 pointer-events-none ${
-              platform === 'ios' ? 'bottom-3.5' : 'bottom-3'
-            }`}
-          >
-            <div className="flex items-center justify-between gap-2.5">
-              {/* Left Floating White Frosted Capsule (4 Primary Tabs) */}
-              <div className="pointer-events-auto relative flex-1 h-[58px] p-1.5 rounded-full bg-white/92 dark:bg-slate-900/92 backdrop-blur-xl border border-slate-200/85 dark:border-slate-700/80 shadow-[0_12px_32px_-8px_rgba(15,23,42,0.18)]">
-                {/* Smooth Sliding Active Indicator Pill */}
-                <div
-                  className="absolute top-1.5 bottom-1.5 rounded-full bg-slate-200/90 dark:bg-slate-800 shadow-xs pointer-events-none transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
-                  style={{
-                    left: '6px',
-                    width: 'calc((100% - 12px) / 4)',
-                    transform: `translateX(${activeTabIndex * 100}%)`,
-                  }}
-                />
-
-                <div className="relative z-10 grid grid-cols-4 h-full items-center">
-                  {[
-                    {
-                      key: 'register' as const,
-                      label: 'Register',
-                      icon: FileSpreadsheet,
-                      target: 'transaction-register' as MobileScreenId,
-                      module: 'esourcing' as PrimaryModule,
-                      badge: false,
-                    },
-                    {
-                      key: 'otg' as const,
-                      label: 'Order to GRN',
-                      icon: PackageCheck,
-                      target: 'otg-dashboard' as MobileScreenId,
-                      module: 'otg' as PrimaryModule,
-                      badge: false,
-                    },
-                    {
-                      key: 'alerts' as const,
-                      label: 'Notifications',
-                      icon: Bell,
-                      target: 'notifications' as MobileScreenId,
-                      module: activeModule,
-                      badge: unreadNotifications > 0,
-                    },
-                    {
-                      key: 'auctions' as const,
-                      label: 'Auctions',
-                      icon: Gavel,
-                      target: 'auction-list' as MobileScreenId,
-                      module: 'auction' as PrimaryModule,
-                      badge: false,
-                    },
-                  ].map((item) => {
-                    const Icon = item.icon;
-                    const active = isDockTabActive(item.key);
-                    return (
-                      <button
-                        key={item.key}
-                        type="button"
-                        title={item.label}
-                        aria-label={item.label}
-                        aria-current={active ? 'page' : undefined}
-                        onClick={() => handleSelectScreen(item.target, item.module)}
-                        className="h-[46px] rounded-full flex items-center justify-center relative transition-transform duration-200 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/35"
+          {!hideBottomNavbar && launcherOpen && (
+            <Paper
+              sx={{
+                position: 'absolute',
+                bottom: 88,
+                left: 14,
+                right: 14,
+                zIndex: 30,
+                borderRadius: '28px',
+                bgcolor: (t) =>
+                  t.palette.mode === 'dark' ? 'rgba(15,23,42,0.95)' : 'rgba(255,255,255,0.95)',
+                backdropFilter: 'blur(24px)',
+                border: 1,
+                borderColor: MOBILE_BORDER,
+                boxShadow: 6,
+                p: 1.75,
+              }}
+            >
+              <Box
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(4, 1fr)',
+                  columnGap: 1,
+                  rowGap: 1.5,
+                }}
+              >
+                {quickGridItems.map((item) => {
+                  const active = activeScreen === item.screen;
+                  return (
+                    <Button
+                      key={item.screen}
+                      onClick={() => handleSelectScreen(item.screen, item.module)}
+                      sx={{
+                        flexDirection: 'column',
+                        minHeight: 70,
+                        p: 0,
+                        color: 'inherit',
+                        '&:hover': { bgcolor: 'transparent' },
+                      }}
+                    >
+                      <Box
+                        sx={{
+                          width: 54,
+                          height: 54,
+                          borderRadius: '16px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          bgcolor: active
+                            ? (t) => (t.palette.mode === 'dark' ? 'grey.700' : 'grey.200')
+                            : (t) =>
+                                t.palette.mode === 'dark'
+                                  ? 'rgba(30,41,59,0.85)'
+                                  : 'rgba(241,245,249,0.9)',
+                          color: 'text.primary',
+                          ring: active ? 1 : 0,
+                          outline: active ? '1px solid' : 'none',
+                          outlineColor: 'divider',
+                        }}
                       >
-                        <span
-                          className={`w-[54px] h-[44px] rounded-full flex items-center justify-center transition-all duration-300 ${
-                            active
-                              ? 'text-slate-950 dark:text-white font-bold'
-                              : 'text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white'
-                          }`}
+                        {item.icon}
+                      </Box>
+                      <Typography
+                        variant="caption"
+                        sx={{
+                          mt: 0.75,
+                          fontSize: 11,
+                          lineHeight: 1.2,
+                          textAlign: 'center',
+                          width: '100%',
+                          px: 0.25,
+                          fontWeight: active ? 600 : 500,
+                          color: active ? 'text.primary' : 'text.secondary',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {item.label}
+                      </Typography>
+                    </Button>
+                  );
+                })}
+              </Box>
+            </Paper>
+          )}
+
+          <Box
+              component="nav"
+              aria-label="Primary mobile navigation"
+              aria-hidden={hideBottomNavbar}
+              sx={{
+                position: 'absolute',
+                left: 14,
+                right: 14,
+                zIndex: 30,
+                bottom: 'max(0.75rem, env(safe-area-inset-bottom))',
+                pointerEvents: hideBottomNavbar ? 'none' : 'none',
+                display: hideBottomNavbar ? 'none' : 'block',
+                visibility: hideBottomNavbar ? 'hidden' : 'visible',
+              }}
+            >
+              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.25 }}>
+                <Paper elevation={0} sx={mobileDockPillSx}>
+                  <Box
+                    sx={{
+                      ...mobileDockThumbSx,
+                      transform: `translateX(${activeTabIndex * 100}%)`,
+                      bgcolor: (t) =>
+                        t.palette.mode === 'dark' ? 'rgba(9, 107, 239, 0.22)' : 'primary.50',
+                    }}
+                  />
+                  <Box
+                    sx={{
+                      position: 'relative',
+                      zIndex: 1,
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(4, 1fr)',
+                      height: '100%',
+                      alignItems: 'center',
+                    }}
+                  >
+                    {(
+                      [
+                        {
+                          key: 'register' as const,
+                          label: 'Register',
+                          icon: FileSpreadsheet,
+                          target: 'transaction-register' as MobileScreenId,
+                          module: 'esourcing' as PrimaryModule,
+                          badge: false,
+                        },
+                        {
+                          key: 'otg' as const,
+                          label: 'Order to GRN',
+                          icon: PackageCheck,
+                          target: 'otg-dashboard' as MobileScreenId,
+                          module: 'otg' as PrimaryModule,
+                          badge: false,
+                        },
+                        {
+                          key: 'alerts' as const,
+                          label: 'Notifications',
+                          icon: Bell,
+                          target: 'notifications' as MobileScreenId,
+                          module: activeModule,
+                          badge: unreadNotifications > 0,
+                        },
+                        {
+                          key: 'auctions' as const,
+                          label: 'Auctions',
+                          icon: Gavel,
+                          target: 'auction-list' as MobileScreenId,
+                          module: 'auction' as PrimaryModule,
+                          badge: false,
+                        },
+                      ]
+                    ).map((item) => {
+                      const Icon = item.icon;
+                      const active = isDockTabActive(item.key);
+                      return (
+                        <IconButton
+                          key={item.key}
+                          title={item.label}
+                          aria-label={item.label}
+                          aria-current={active ? 'page' : undefined}
+                          onClick={() => handleSelectScreen(item.target, item.module)}
+                          sx={{
+                            height: 46,
+                            borderRadius: 999,
+                            color: active ? 'primary.main' : 'text.secondary',
+                            '&:hover': {
+                              bgcolor: 'transparent',
+                              color: active ? 'primary.main' : 'text.primary',
+                            },
+                          }}
                         >
-                          <span className="relative">
+                          <Box sx={{ position: 'relative', display: 'flex' }}>
                             <Icon
-                              className={`w-[21px] h-[21px] transition-transform duration-300 ${
-                                active ? 'scale-110' : 'scale-100'
-                              }`}
-                              strokeWidth={active ? 2.3 : 1.75}
+                              style={{
+                                width: 21,
+                                height: 21,
+                                transform: active ? 'scale(1.08)' : 'scale(1)',
+                                transition: 'transform 0.3s',
+                              }}
+                              strokeWidth={active ? 2.35 : 1.75}
                             />
                             {item.badge && (
-                              <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-slate-900 dark:bg-white ring-2 ring-white dark:ring-slate-900" />
+                              <Box
+                                sx={{
+                                  position: 'absolute',
+                                  top: -2,
+                                  right: -2,
+                                  width: 8,
+                                  height: 8,
+                                  borderRadius: '50%',
+                                  bgcolor: 'primary.main',
+                                  outline: '2px solid',
+                                  outlineColor: 'background.paper',
+                                }}
+                              />
                             )}
-                          </span>
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+                          </Box>
+                        </IconButton>
+                      );
+                    })}
+                  </Box>
+                </Paper>
 
-              {/* Right Detached Circular Quick-Launcher Button (Menu for OTG, smooth animated transition) */}
-              <div
-                className={`transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] transform ${
-                  activeModule === 'otg' || activeScreen.startsWith('otg-')
-                    ? 'opacity-100 scale-100 w-[58px] pointer-events-auto'
-                    : 'opacity-0 scale-75 w-0 pointer-events-none -mr-2.5 overflow-hidden'
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => setLauncherOpen((open) => !open)}
-                  aria-label={launcherOpen ? 'Close OTG menu' : 'Open OTG menu'}
-                  aria-expanded={launcherOpen}
-                  className="w-[58px] h-[58px] rounded-full bg-white/92 dark:bg-slate-900/92 backdrop-blur-xl border border-slate-200/85 dark:border-slate-700/80 shadow-[0_12px_32px_-8px_rgba(15,23,42,0.18)] flex items-center justify-center text-slate-900 dark:text-slate-100 shrink-0 transition-transform active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/35"
+                <Box
+                  sx={{
+                    transition: 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
+                    opacity: showOtgMenu ? 1 : 0,
+                    transform: showOtgMenu ? 'scale(1)' : 'scale(0.75)',
+                    width: showOtgMenu ? 58 : 0,
+                    pointerEvents: showOtgMenu ? 'auto' : 'none',
+                    mr: showOtgMenu ? 0 : -1.25,
+                    overflow: 'hidden',
+                  }}
                 >
-                  <span className="flex items-center justify-center">
+                  <Fab
+                    size="medium"
+                    onClick={() => setLauncherOpen((open) => !open)}
+                    aria-label={launcherOpen ? 'Close OTG menu' : 'Open OTG menu'}
+                    aria-expanded={launcherOpen}
+                    sx={{
+                      width: 58,
+                      height: 58,
+                      bgcolor: (t) =>
+                        t.palette.mode === 'dark'
+                          ? 'rgba(15,23,42,0.92)'
+                          : 'rgba(255,255,255,0.92)',
+                      color: 'text.primary',
+                      backdropFilter: 'blur(20px)',
+                      border: 1,
+                      borderColor: MOBILE_BORDER,
+                      boxShadow: 'none',
+                      '&:hover': {
+                        bgcolor: (t) =>
+                          t.palette.mode === 'dark'
+                            ? 'rgba(15,23,42,0.98)'
+                            : 'rgba(255,255,255,1)',
+                        boxShadow: 'none',
+                      },
+                      '&:active': { boxShadow: 'none' },
+                    }}
+                  >
                     <Menu
-                      className={`w-[22px] h-[22px] transition-transform duration-300 ${
-                        launcherOpen ? 'rotate-90 text-blue-600 dark:text-blue-400' : 'rotate-0'
-                      }`}
+                      style={{
+                        width: 22,
+                        height: 22,
+                        transform: launcherOpen ? 'rotate(90deg)' : 'none',
+                        transition: 'transform 0.3s',
+                        color: launcherOpen ? undefined : undefined,
+                      }}
                       strokeWidth={2}
+                      color={launcherOpen ? '#096bef' : 'currentColor'}
                     />
-                  </span>
-                </button>
-              </div>
-            </div>
-
-            {/* Subtle System Home Indicator */}
-            <div className="mt-1.5 flex justify-center">
-              <div
-                className={`rounded-full bg-slate-900/20 dark:bg-slate-100/20 ${
-                  platform === 'ios' ? 'w-28 h-1' : 'w-18 h-1'
-                }`}
-              />
-            </div>
-          </nav>
-          )}
-        </main>
-      </div>
-    </div>
+                  </Fab>
+                </Box>
+              </Box>
+          </Box>
+        </Box>
+      </Box>
+      </MobileChromeProvider>
+    </VendxMuiProvider>
   );
 };

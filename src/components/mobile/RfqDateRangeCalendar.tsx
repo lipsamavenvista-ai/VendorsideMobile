@@ -1,4 +1,17 @@
 import React, { useMemo, useState } from 'react';
+import {
+  Box,
+  Button,
+  FormControl,
+  IconButton,
+  MenuItem,
+  Paper,
+  Select,
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material';
+import { MOBILE_BORDER, mobileCancelBtnSx, mobilePrimaryBtnSx } from './mobileChromeSx';
 import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface RfqDateRangeCalendarProps {
@@ -244,10 +257,30 @@ export const RfqDateRangeCalendar: React.FC<RfqDateRangeCalendarProps> = ({
     ? `${formatDateToDmy(startDate)} - ${formatDateToDmy(endDate ?? startDate)}`
     : UNFILTERED_RANGE;
 
+  const navBtnSx = {
+    minWidth: 38,
+    minHeight: 38,
+    borderRadius: '12px',
+    border: 1,
+    borderColor: MOBILE_BORDER,
+    color: 'text.secondary',
+  } as const;
+
+  const selectSx = {
+    height: 36,
+    fontSize: 12,
+    fontWeight: 600,
+    bgcolor: (t: { palette: { mode: string } }) =>
+      t.palette.mode === 'dark' ? 'rgba(30,41,59,1)' : 'rgba(248,250,252,1)',
+    borderRadius: '8px',
+    '& .MuiOutlinedInput-notchedOutline': { borderColor: MOBILE_BORDER },
+    '& .MuiSelect-select': { py: 0.75, px: 1 },
+  } as const;
+
   return (
-    <div className="space-y-3">
+    <Stack spacing={1.5}>
       {/* All Dates quick reset */}
-      <button
+      <Button
         type="button"
         onClick={() => {
           setStartDate(null);
@@ -256,146 +289,283 @@ export const RfqDateRangeCalendar: React.FC<RfqDateRangeCalendarProps> = ({
           setToInput('');
           onApply(UNFILTERED_RANGE);
         }}
-        className={`w-full min-h-[46px] px-4 rounded-xl border text-left text-sm font-medium flex items-center justify-between transition-colors ${
-          isUnfiltered
-            ? 'border-blue-600 bg-blue-50/70 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300'
-            : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/60'
-        }`}
+        fullWidth
+        sx={{
+          minHeight: 46,
+          px: 2,
+          borderRadius: '12px',
+          border: 1,
+          justifyContent: 'space-between',
+          textAlign: 'left',
+          fontSize: 14,
+          fontWeight: 500,
+          textTransform: 'none',
+          ...(isUnfiltered
+            ? {
+                borderColor: 'primary.main',
+                bgcolor: (t: { palette: { mode: string } }) =>
+                  t.palette.mode === 'dark' ? 'rgba(23, 37, 84, 0.5)' : 'rgba(239, 246, 255, 0.7)',
+                color: 'primary.main',
+              }
+            : {
+                borderColor: MOBILE_BORDER,
+                color: 'text.primary',
+                '&:hover': {
+                  bgcolor: 'action.hover',
+                },
+              }),
+        }}
       >
         <span>All Dates (Unfiltered)</span>
-        {isUnfiltered && <Check className="w-4 h-4 shrink-0" />}
-      </button>
+        {isUnfiltered && <Check style={{ width: 16, height: 16, flexShrink: 0 }} />}
+      </Button>
 
       {/* Editable Start / End Inputs */}
-      <div className="grid grid-cols-2 gap-2 text-xs">
-        <label className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 px-3 py-2 block focus-within:border-blue-600">
-          <span className="text-[11px] text-slate-500 dark:text-slate-400 block">From Date</span>
-          <input
-            type="text"
-            inputMode="numeric"
-            value={fromInput}
-            onChange={(e) => handleFromInputChange(e.target.value)}
-            placeholder="DD/MM/YYYY"
-            aria-label="From Date (DD/MM/YYYY)"
-            className="w-full bg-transparent font-semibold text-slate-900 dark:text-slate-100 mt-0.5 tabular-nums focus:outline-none placeholder:text-slate-400 placeholder:font-normal"
-          />
-        </label>
-        <label className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 px-3 py-2 block focus-within:border-blue-600">
-          <span className="text-[11px] text-slate-500 dark:text-slate-400 block">To Date</span>
-          <input
-            type="text"
-            inputMode="numeric"
-            value={toInput}
-            onChange={(e) => handleToInputChange(e.target.value)}
-            placeholder="DD/MM/YYYY"
-            aria-label="To Date (DD/MM/YYYY)"
-            className="w-full bg-transparent font-semibold text-slate-900 dark:text-slate-100 mt-0.5 tabular-nums focus:outline-none placeholder:text-slate-400 placeholder:font-normal"
-          />
-        </label>
-      </div>
+      <Box
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: '1fr 1fr',
+          gap: 1,
+        }}
+      >
+        <TextField
+          label="From Date"
+          value={fromInput}
+          onChange={(e) => handleFromInputChange(e.target.value)}
+          placeholder="DD/MM/YYYY"
+          inputProps={{
+            inputMode: 'numeric',
+            'aria-label': 'From Date (DD/MM/YYYY)',
+            className: 'tabular-nums',
+          }}
+          InputLabelProps={{ shrink: true }}
+          sx={{
+            '& .MuiOutlinedInput-root': {
+              borderRadius: '12px',
+              bgcolor: (t) =>
+                t.palette.mode === 'dark' ? 'rgba(30,41,59,0.5)' : 'rgba(248,250,252,0.7)',
+            },
+            '& .MuiInputLabel-root': { fontSize: 11 },
+            '& .MuiInputBase-input': {
+              fontWeight: 600,
+              fontSize: 13,
+              py: 1.25,
+            },
+          }}
+        />
+        <TextField
+          label="To Date"
+          value={toInput}
+          onChange={(e) => handleToInputChange(e.target.value)}
+          placeholder="DD/MM/YYYY"
+          inputProps={{
+            inputMode: 'numeric',
+            'aria-label': 'To Date (DD/MM/YYYY)',
+            className: 'tabular-nums',
+          }}
+          InputLabelProps={{ shrink: true }}
+          sx={{
+            '& .MuiOutlinedInput-root': {
+              borderRadius: '12px',
+              bgcolor: (t) =>
+                t.palette.mode === 'dark' ? 'rgba(30,41,59,0.5)' : 'rgba(248,250,252,0.7)',
+            },
+            '& .MuiInputLabel-root': { fontSize: 11 },
+            '& .MuiInputBase-input': {
+              fontWeight: 600,
+              fontSize: 13,
+              py: 1.25,
+            },
+          }}
+        />
+      </Box>
 
       {/* Interactive React Calendar */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={handlePrevMonth}
-            aria-label="Previous month"
-            className="min-w-[38px] min-h-[38px] rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+      <Paper
+        sx={{
+          borderRadius: '16px',
+          border: 1,
+          borderColor: MOBILE_BORDER,
+          bgcolor: 'background.paper',
+          p: 1.5,
+        }}
+      >
+        <Stack spacing={1.25}>
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
+            <IconButton
+              type="button"
+              onClick={handlePrevMonth}
+              aria-label="Previous month"
+              sx={navBtnSx}
+            >
+              <ChevronLeft style={{ width: 16, height: 16 }} />
+            </IconButton>
+
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+              <FormControl size="small">
+                <Select
+                  aria-label="Select month"
+                  value={viewMonth}
+                  onChange={(e) => setViewMonth(Number(e.target.value))}
+                  sx={selectSx}
+                >
+                  {MONTH_NAMES.map((name, idx) => (
+                    <MenuItem key={name} value={idx}>
+                      {name}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+
+              <FormControl size="small">
+                <Select
+                  aria-label="Select year"
+                  value={viewYear}
+                  onChange={(e) => setViewYear(Number(e.target.value))}
+                  sx={{ ...selectSx }}
+                  className="tabular-nums"
+                >
+                  {yearOptions.map((y) => (
+                    <MenuItem key={y} value={y}>
+                      {y}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            </Box>
+
+            <IconButton
+              type="button"
+              onClick={handleNextMonth}
+              aria-label="Next month"
+              sx={navBtnSx}
+            >
+              <ChevronRight style={{ width: 16, height: 16 }} />
+            </IconButton>
+          </Box>
+
+          {/* Weekday Headers */}
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(7, 1fr)',
+              gap: 0.25,
+              textAlign: 'center',
+            }}
           >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-
-          <div className="flex items-center gap-1.5">
-            <select
-              aria-label="Select month"
-              value={viewMonth}
-              onChange={(e) => setViewMonth(Number(e.target.value))}
-              className="h-9 px-2 rounded-lg text-xs font-semibold bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
-            >
-              {MONTH_NAMES.map((name, idx) => (
-                <option key={name} value={idx}>
-                  {name}
-                </option>
-              ))}
-            </select>
-
-            <select
-              aria-label="Select year"
-              value={viewYear}
-              onChange={(e) => setViewYear(Number(e.target.value))}
-              className="h-9 px-2 rounded-lg text-xs font-semibold bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 tabular-nums"
-            >
-              {yearOptions.map((y) => (
-                <option key={y} value={y}>
-                  {y}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleNextMonth}
-            aria-label="Next month"
-            className="min-w-[38px] min-h-[38px] rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Weekday Headers */}
-        <div className="grid grid-cols-7 gap-0.5 text-center">
-          {WEEKDAYS.map((day) => (
-            <div
-              key={day}
-              className="py-1 text-[11px] font-semibold text-slate-400 dark:text-slate-500"
-            >
-              {day}
-            </div>
-          ))}
-        </div>
-
-        {/* Day Cells */}
-        <div className="grid grid-cols-7 gap-y-1 text-center">
-          {calendarCells.map(({ date, inCurrentMonth }) => {
-            const key = toDayKey(date);
-            const isStart = startKey !== null && key === startKey;
-            const isEnd = endKey !== null && key === endKey;
-            const isSelected = isStart || isEnd;
-            const isInRange =
-              startKey !== null && endKey !== null && key > startKey && key < endKey;
-            const hasRfqOnDay = rfqDateKeys.has(key);
-
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => handleDayClick(date, inCurrentMonth)}
-                className={`h-9 w-full text-xs tabular-nums flex items-center justify-center transition-colors ${
-                  isSelected
-                    ? 'bg-blue-700 text-white font-bold rounded-xl shadow-xs'
-                    : isInRange
-                    ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-semibold'
-                    : inCurrentMonth
-                    ? 'text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl font-medium'
-                    : 'text-slate-300 dark:text-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800/40 rounded-xl'
-                } ${
-                  hasRfqOnDay && !isSelected
-                    ? 'underline decoration-blue-600 dark:decoration-blue-400 decoration-2 underline-offset-4'
-                    : ''
-                }`}
+            {WEEKDAYS.map((day) => (
+              <Typography
+                key={day}
+                component="div"
+                sx={{
+                  py: 0.5,
+                  fontSize: 11,
+                  fontWeight: 600,
+                  color: 'text.disabled',
+                }}
               >
-                {date.getDate()}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+                {day}
+              </Typography>
+            ))}
+          </Box>
+
+          {/* Day Cells */}
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(7, 1fr)',
+              rowGap: 0.5,
+              textAlign: 'center',
+            }}
+          >
+            {calendarCells.map(({ date, inCurrentMonth }) => {
+              const key = toDayKey(date);
+              const isStart = startKey !== null && key === startKey;
+              const isEnd = endKey !== null && key === endKey;
+              const isSelected = isStart || isEnd;
+              const isInRange =
+                startKey !== null && endKey !== null && key > startKey && key < endKey;
+              const hasRfqOnDay = rfqDateKeys.has(key);
+
+              return (
+                <Button
+                  key={key}
+                  type="button"
+                  onClick={() => handleDayClick(date, inCurrentMonth)}
+                  className="tabular-nums"
+                  sx={{
+                    height: 36,
+                    width: '100%',
+                    minWidth: 0,
+                    minHeight: 36,
+                    fontSize: 12,
+                    p: 0,
+                    transition: 'background-color 0.15s, color 0.15s',
+                    ...(isSelected
+                      ? {
+                          bgcolor: 'primary.dark',
+                          color: '#fff',
+                          fontWeight: 700,
+                          borderRadius: '12px',
+                          boxShadow: 1,
+                          '&:hover': { bgcolor: 'primary.dark' },
+                        }
+                      : isInRange
+                        ? {
+                            bgcolor: (t) =>
+                              t.palette.mode === 'dark'
+                                ? 'rgba(23, 37, 84, 0.6)'
+                                : 'rgba(239, 246, 255, 1)',
+                            color: 'primary.main',
+                            fontWeight: 600,
+                            borderRadius: 0,
+                            '&:hover': {
+                              bgcolor: (t) =>
+                                t.palette.mode === 'dark'
+                                  ? 'rgba(23, 37, 84, 0.7)'
+                                  : 'rgba(219, 234, 254, 1)',
+                            },
+                          }
+                        : inCurrentMonth
+                          ? {
+                              color: 'text.primary',
+                              fontWeight: 500,
+                              borderRadius: '12px',
+                              '&:hover': { bgcolor: 'action.hover' },
+                            }
+                          : {
+                              color: 'text.disabled',
+                              borderRadius: '12px',
+                              '&:hover': { bgcolor: 'action.hover' },
+                            }),
+                    ...(hasRfqOnDay && !isSelected
+                      ? {
+                          textDecoration: 'underline',
+                          textDecorationColor: 'primary.main',
+                          textDecorationThickness: '2px',
+                          textUnderlineOffset: '4px',
+                        }
+                      : {}),
+                  }}
+                >
+                  {date.getDate()}
+                </Button>
+              );
+            })}
+          </Box>
+        </Stack>
+      </Paper>
 
       {/* Footer Apply / Clear */}
-      <div className="grid grid-cols-2 gap-2.5 pt-1">
-        <button
+      <Box
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: '1fr 1fr',
+          gap: 1.25,
+          pt: 0.5,
+        }}
+      >
+        <Button
           type="button"
           onClick={() => {
             setStartDate(null);
@@ -404,18 +574,20 @@ export const RfqDateRangeCalendar: React.FC<RfqDateRangeCalendarProps> = ({
             setToInput('');
             onApply(UNFILTERED_RANGE);
           }}
-          className="min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200"
+          variant="outlined"
+          sx={{ ...mobileCancelBtnSx, minHeight: 44, borderRadius: '12px' }}
         >
           Clear Dates
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
           onClick={() => onApply(formattedDraftRange)}
-          className="min-h-[44px] rounded-xl bg-blue-700 text-white text-xs font-semibold"
+          variant="contained"
+          sx={{ ...mobilePrimaryBtnSx, minHeight: 44, borderRadius: '12px' }}
         >
           Apply Range
-        </button>
-      </div>
-    </div>
+        </Button>
+      </Box>
+    </Stack>
   );
 };

@@ -33,7 +33,41 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
+import {
+  Box,
+  Button,
+  Collapse,
+  IconButton,
+  MenuItem,
+  Paper,
+  Select,
+  Stack,
+  Tab,
+  Tabs,
+  TextField,
+  Typography,
+} from '@mui/material';
+import type { SxProps, Theme } from '@mui/material/styles';
 import { HorizontalStrip } from './HorizontalStrip';
+import { useReportOverlayOpen } from './MobileChromeContext';
+import {
+  MOBILE_BORDER,
+  mobileAttachBtnSx,
+  mobileCardSx,
+  mobileChipBtnSx,
+  mobileCancelBtnSx,
+  mobileHairlineTopSx,
+  mobileMutedSx,
+  mobilePrimaryBtnSx,
+  mobileQuotationBtnSx,
+  mobileRegretBtnSx,
+  mobileRegretConfirmBtnSx,
+  mobileRfqActionFooterSx,
+  mobileTitleSx,
+  mobileToolbarSx,
+  mobileUnderlineTabsSx,
+  SHELL_OVERLAY_SX,
+} from './mobileChromeSx';
 import { RfqDateRangeCalendar } from './RfqDateRangeCalendar';
 import { TransactionRegisterSkeleton } from './TransactionRegisterSkeleton';
 import {
@@ -97,11 +131,23 @@ const ALL_COLUMNS = [
 type RfqFormTab = 'rfq-details' | 'item-details' | 'additional-info';
 
 const VendxConnectIcon: React.FC = () => (
-  <span
+  <Box
+    component="span"
     aria-hidden="true"
-    className="w-7 h-7 rounded-lg bg-gradient-to-br from-sky-400 to-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs"
+    sx={{
+      width: 28,
+      height: 28,
+      borderRadius: '8px',
+      background: 'linear-gradient(to bottom right, #38bdf8, #2563eb)',
+      color: '#fff',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+      boxShadow: 1,
+    }}
   >
-    <svg viewBox="0 0 20 20" fill="none" className="w-4 h-4">
+    <svg viewBox="0 0 20 20" fill="none" style={{ width: 16, height: 16 }}>
       <path
         d="M5 7.5h9.5m0 0-2.5-2.5m2.5 2.5-2.5 2.5M15 12.5H5.5m0 0 2.5-2.5m-2.5 2.5 2.5 2.5"
         stroke="currentColor"
@@ -110,19 +156,24 @@ const VendxConnectIcon: React.FC = () => (
         strokeLinejoin="round"
       />
     </svg>
-  </span>
+  </Box>
 );
 
 const TransactionThreadIcon: React.FC = () => (
-  <svg
+  <Box
+    component="svg"
     viewBox="0 0 20 20"
     fill="none"
     aria-hidden="true"
-    className="w-4 h-4 text-slate-700 dark:text-slate-200"
+    sx={{
+      width: 16,
+      height: 16,
+      color: (t) => (t.palette.mode === 'dark' ? '#e2e8f0' : '#334155'),
+    }}
   >
     <rect x="3" y="3" width="14" height="14" rx="2" stroke="currentColor" strokeWidth="1.6" />
     <path d="M8 7h6M7 10h6M6 13h5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-  </svg>
+  </Box>
 );
 
 export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps> = ({
@@ -180,6 +231,7 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
   const [quotationModalRecord, setQuotationModalRecord] = useState<TransactionRecord | null>(null);
   const [regretModalRecord, setRegretModalRecord] = useState<TransactionRecord | null>(null);
   const [termsModalRecord, setTermsModalRecord] = useState<TransactionRecord | null>(null);
+
 
   // Quotation Form Field States
   const [quoteRef, setQuoteRef] = useState('');
@@ -242,11 +294,53 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
     setQuotationModalRecord(rec);
   };
 
+  /** Single entry point — every Regret control must call this (any detail path / status). */
   const handleOpenRegret = (rec: TransactionRecord) => {
     setRegretReason('Unable to meet technical specification');
     setRegretRemarks('');
     setRegretModalRecord(rec);
   };
+
+  const renderRfqActionFooter = (record: TransactionRecord) => (
+    <Box sx={mobileRfqActionFooterSx}>
+      <Stack spacing={1.25}>
+        <Button
+          type="button"
+          onClick={() => setTermsModalRecord(record)}
+          sx={{
+            alignSelf: 'flex-start',
+            p: 0,
+            minWidth: 0,
+            fontSize: 12,
+            fontWeight: 600,
+            color: 'primary.main',
+            textTransform: 'none',
+            '&:hover': { textDecoration: 'underline', bgcolor: 'transparent' },
+          }}
+        >
+          View Terms and Conditions
+        </Button>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
+          <Button
+            type="button"
+            onClick={() => handleOpenRegret(record)}
+            variant="contained"
+            sx={mobileRegretBtnSx}
+          >
+            REGRET
+          </Button>
+          <Button
+            type="button"
+            onClick={() => handleOpenQuotation(record)}
+            variant="contained"
+            sx={mobileQuotationBtnSx}
+          >
+            QUOTATION
+          </Button>
+        </Box>
+      </Stack>
+    </Box>
+  );
 
   const handleSubmitQuotation = () => {
     if (!quotationModalRecord) return;
@@ -344,6 +438,18 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
   const [itemViewMode, setItemViewMode] = useState<'cards' | 'table'>('cards');
   const [expandedItemIds, setExpandedItemIds] = useState<Record<string, boolean>>({});
   const [selectedLanguage, setSelectedLanguage] = useState('Select Language');
+
+  useReportOverlayOpen(
+    Boolean(
+      activeSheet ||
+        quotationModalRecord ||
+        regretModalRecord ||
+        termsModalRecord ||
+        searchPopoverOpen ||
+        actionRecord ||
+        threadOpen
+    )
+  );
 
   const activeFilterCount = useMemo(() => {
     let count = 0;
@@ -459,25 +565,32 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
       });
   }, [datasetMode, localRecords, filters, sortField, sortDir]);
 
-  const statusTone = (status: TransactionRecord['transactionStatus']) => {
+  const statusToneSx = (status: TransactionRecord['transactionStatus']): SxProps<Theme> => {
     switch (status) {
       case 'Ongoing':
-        return 'text-blue-700 dark:text-blue-400';
+        return { color: 'primary.main' };
       case 'Closed':
-        return 'text-emerald-700 dark:text-emerald-400';
+        return { color: 'success.dark' };
       case 'Expired':
       case 'EXPIRED':
-        return 'text-red-600 dark:text-red-400';
+        return { color: 'error.main' };
+      default:
+        return { color: 'text.secondary' };
     }
   };
 
-  const lastActionTone = (action: string) => {
-    if (action === 'Pending') return 'text-amber-600 dark:text-amber-400';
-    if (action === 'Off. Requoted' || action === 'Off. Quoted' || action === 'Requoted') {
-      return 'text-emerald-700 dark:text-emerald-400';
+  const lastActionToneSx = (action: string): SxProps<Theme> => {
+    if (action === 'Pending') {
+      return { color: 'warning.main' };
     }
-    return 'text-slate-600 dark:text-slate-300';
+    if (action === 'Off. Requoted' || action === 'Off. Quoted' || action === 'Requoted') {
+      return { color: 'success.main' };
+    }
+    return { color: 'text.secondary' };
   };
+
+  /** Soft list chrome border — lighter than themeBorder (bluegrey[500]) for minimal cards */
+  const borderSubtle = MOBILE_BORDER;
 
   const openRecordDetail = (rec: TransactionRecord) => {
     setRfqTab('rfq-details');
@@ -615,57 +728,143 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
     window.addEventListener('mouseup', onWindowMouseUp);
   };
 
+  const sheetRadius = platform === 'android' ? '28px' : '24px';
+  const fieldSx = {
+    '& .MuiOutlinedInput-root': {
+      borderRadius: '8px',
+      bgcolor: (t: Theme) => (t.palette.mode === 'dark' ? '#0f172a' : '#fff'),
+      fontSize: 12,
+      minHeight: 36,
+    },
+    '& .MuiOutlinedInput-input': { py: 1, px: 1.25 },
+  } as const;
+  const mutedFieldSx = {
+    '& .MuiOutlinedInput-root': {
+      borderRadius: '12px',
+      bgcolor: (t: Theme) => (t.palette.mode === 'dark' ? '#1e293b' : '#f8fafc'),
+      fontSize: 14,
+      minHeight: 44,
+    },
+    '& .MuiOutlinedInput-input': { py: 1.25, px: 1.5 },
+  } as const;
+
   const renderActionModals = () => (
     <>
       {/* Quotation Submission Bottom Sheet / Modal */}
       {quotationModalRecord && (
-        <div className="absolute inset-0 z-50 bg-slate-950/60 backdrop-blur-[2px] flex items-end">
-          <div
-            className={`w-full max-h-[90%] flex flex-col bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 shadow-2xl animate-fade-in ${
-              platform === 'android' ? 'rounded-t-[28px]' : 'rounded-t-3xl'
-            }`}
+        <Box
+          sx={{
+            ...SHELL_OVERLAY_SX,
+            bgcolor: 'rgba(2,6,23,0.6)',
+            backdropFilter: 'blur(2px)',
+          }}
+        >
+          <Paper
+            className="animate-fade-in"
+            elevation={8}
+            sx={{
+              width: '100%',
+              maxHeight: '90%',
+              display: 'flex',
+              flexDirection: 'column',
+              bgcolor: 'background.paper',
+              borderTop: 1,
+              borderColor: MOBILE_BORDER,
+              borderRadius: `${sheetRadius} ${sheetRadius} 0 0`,
+            }}
           >
-            {/* Modal Header */}
-            <div className="pt-2.5 pb-3 px-4 border-b border-slate-100 dark:border-slate-800 shrink-0">
-              <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700 mx-auto mb-2.5" />
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="text-[10px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">
+            <Box sx={{ pt: 1.25, pb: 1.5, px: 2, borderBottom: 1, borderColor: MOBILE_BORDER, flexShrink: 0 }}>
+              <Box
+                sx={{
+                  width: 40,
+                  height: 4,
+                  borderRadius: 999,
+                  bgcolor: (t) => (t.palette.mode === 'dark' ? '#334155' : '#cbd5e1'),
+                  mx: 'auto',
+                  mb: 1.25,
+                }}
+              />
+              <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1 }}>
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography
+                    sx={{
+                      fontSize: 10,
+                      fontWeight: 700,
+                      color: (t) => (t.palette.mode === 'dark' ? '#60a5fa' : '#2563eb'),
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.05em',
+                    }}
+                  >
                     Vendor Quotation Form
-                  </div>
-                  <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 tabular-nums truncate">
+                  </Typography>
+                  <Typography
+                    component="h3"
+                    className="tabular-nums"
+                    sx={{
+                      fontSize: 16,
+                      fontWeight: 700,
+                      color: 'text.primary',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
                     {quotationModalRecord.rfqNo}
-                  </h3>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                  </Typography>
+                  <Typography
+                    sx={{
+                      fontSize: 12,
+                      color: 'text.secondary',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                      mt: 0.25,
+                    }}
+                  >
                     {quotationModalRecord.destinationName} · Due {quotationModalRecord.validityDate}
-                  </div>
-                </div>
-                <button
+                  </Typography>
+                </Box>
+                <IconButton
                   type="button"
                   onClick={() => setQuotationModalRecord(null)}
                   aria-label="Close Quotation Form"
-                  className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400"
+                  sx={{ minWidth: 36, minHeight: 36, borderRadius: '12px', color: 'text.disabled' }}
                 >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-            </div>
+                  <X style={{ width: 20, height: 20 }} />
+                </IconButton>
+              </Box>
+            </Box>
 
-            {/* Scrollable Form Body */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-4 thin-scrollbar text-xs">
+            <Box
+              className="thin-scrollbar"
+              sx={{ flex: 1, overflowY: 'auto', p: 2, display: 'flex', flexDirection: 'column', gap: 2, fontSize: 12 }}
+            >
               {quoteError && (
-                <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
-                  <span>{quoteError}</span>
-                </div>
+                <Box
+                  sx={{
+                    p: 1.5,
+                    borderRadius: '12px',
+                    bgcolor: (t) => (t.palette.mode === 'dark' ? 'rgba(69,10,10,0.5)' : '#fef2f2'),
+                    border: 1,
+                    borderColor: (t) => (t.palette.mode === 'dark' ? '#991b1b' : '#fecaca'),
+                    color: (t) => (t.palette.mode === 'dark' ? '#fca5a5' : '#b91c1c'),
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 1,
+                  }}
+                >
+                  <AlertCircle style={{ width: 16, height: 16, flexShrink: 0 }} />
+                  <Box component="span">{quoteError}</Box>
+                </Box>
               )}
 
-              {/* Line Items Pricing Cards */}
-              <div className="space-y-2.5">
-                <div className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center justify-between">
-                  <span>Line Item Pricing ({quoteItems.length})</span>
-                  <span className="text-[11px] font-normal text-slate-400">All prices in INR</span>
-                </div>
+              <Stack spacing={1.25}>
+                <Box sx={{ fontSize: 12, fontWeight: 700, color: 'text.primary', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Box component="span">Line Item Pricing ({quoteItems.length})</Box>
+                  <Box component="span" sx={{ fontSize: 11, fontWeight: 400, color: 'text.disabled' }}>
+                    All prices in INR
+                  </Box>
+                </Box>
 
                 {quoteItems.map((item, idx) => {
                   const qtyNum = parseFloat(item.qty.replace(/[^0-9.]/g, '')) || 1;
@@ -676,394 +875,592 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
                   const total = subtotal * (1 + gstNum / 100);
 
                   return (
-                    <div
+                    <Paper
                       key={item.id}
-                      className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3"
+                      variant="outlined"
+                      sx={{
+                        p: 1.75,
+                        borderRadius: '16px',
+                        bgcolor: (t) => (t.palette.mode === 'dark' ? 'rgba(30,41,59,0.6)' : '#f8fafc'),
+                        borderColor: (t) => (t.palette.mode === 'dark' ? '#334155' : '#e2e8f0'),
+                      }}
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <span className="text-[10px] font-semibold text-slate-400">Item #{idx + 1}</span>
-                          <div className="font-semibold text-slate-900 dark:text-slate-100 truncate">
-                            {item.name}
-                          </div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
-                            {item.code} · Qty: {item.qty}
-                          </div>
-                        </div>
-                        <div className="text-right shrink-0">
-                          <div className="text-[10px] text-slate-400">Total Landed</div>
-                          <div className="font-bold text-sm text-blue-700 dark:text-blue-400 tabular-nums">
-                            ₹ {total.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                          </div>
-                        </div>
-                      </div>
+                      <Stack spacing={1.5}>
+                        <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1 }}>
+                          <Box sx={{ minWidth: 0 }}>
+                            <Typography sx={{ fontSize: 10, fontWeight: 600, color: 'text.disabled' }}>
+                              Item #{idx + 1}
+                            </Typography>
+                            <Typography
+                              sx={{
+                                fontWeight: 600,
+                                color: 'text.primary',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              {item.name}
+                            </Typography>
+                            <Typography className="tabular-nums" sx={{ fontSize: 11, color: 'text.secondary' }}>
+                              {item.code} · Qty: {item.qty}
+                            </Typography>
+                          </Box>
+                          <Box sx={{ textAlign: 'right', flexShrink: 0 }}>
+                            <Typography sx={{ fontSize: 10, color: 'text.disabled' }}>Total Landed</Typography>
+                            <Typography
+                              className="tabular-nums"
+                              sx={{
+                                fontWeight: 700,
+                                fontSize: 14,
+                                color: (t) => (t.palette.mode === 'dark' ? '#60a5fa' : '#1d4ed8'),
+                              }}
+                            >
+                              ₹{' '}
+                              {total.toLocaleString('en-IN', {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                              })}
+                            </Typography>
+                          </Box>
+                        </Box>
 
-                      <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-slate-200 dark:border-slate-700">
-                        <label className="block space-y-1">
-                          <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
-                            Unit Basic Rate (₹) *
-                          </span>
-                          <input
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            value={item.rate}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setQuoteItems((prev) =>
-                                prev.map((it) => (it.id === item.id ? { ...it, rate: val } : it))
-                              );
-                            }}
-                            className="w-full h-9 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold tabular-nums"
-                            placeholder="0.00"
-                          />
-                        </label>
-
-                        <label className="block space-y-1">
-                          <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
-                            Discount (%)
-                          </span>
-                          <input
-                            type="number"
-                            min="0"
-                            max="100"
-                            value={item.discount}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setQuoteItems((prev) =>
-                                prev.map((it) => (it.id === item.id ? { ...it, discount: val } : it))
-                              );
-                            }}
-                            className="w-full h-9 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs tabular-nums"
-                            placeholder="0"
-                          />
-                        </label>
-
-                        <label className="block space-y-1">
-                          <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
-                            GST Rate (%)
-                          </span>
-                          <select
-                            value={item.gst}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setQuoteItems((prev) =>
-                                prev.map((it) => (it.id === item.id ? { ...it, gst: val } : it))
-                              );
-                            }}
-                            className="w-full h-9 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs tabular-nums"
-                          >
-                            <option value="0">0% (Nil)</option>
-                            <option value="5">5%</option>
-                            <option value="12">12%</option>
-                            <option value="18">18% (Standard)</option>
-                            <option value="28">28%</option>
-                          </select>
-                        </label>
-
-                        <label className="block space-y-1">
-                          <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
-                            Delivery Lead (Days)
-                          </span>
-                          <input
-                            type="number"
-                            min="1"
-                            value={item.leadDays}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setQuoteItems((prev) =>
-                                prev.map((it) => (it.id === item.id ? { ...it, leadDays: val } : it))
-                              );
-                            }}
-                            className="w-full h-9 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs tabular-nums"
-                            placeholder="15"
-                          />
-                        </label>
-                      </div>
-                    </div>
+                        <Box
+                          sx={{
+                            display: 'grid',
+                            gridTemplateColumns: '1fr 1fr',
+                            gap: 1.25,
+                            pt: 1,
+                            borderTop: 1,
+                            borderColor: (t) => (t.palette.mode === 'dark' ? '#334155' : '#e2e8f0'),
+                          }}
+                        >
+                          <Box>
+                            <Typography sx={{ fontSize: 10, fontWeight: 600, color: (t) => (t.palette.mode === 'dark' ? '#cbd5e1' : '#475569'), mb: 0.5 }}>
+                              Unit Basic Rate (₹) *
+                            </Typography>
+                            <TextField
+                              type="number"
+                              size="small"
+                              fullWidth
+                              value={item.rate}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setQuoteItems((prev) =>
+                                  prev.map((it) => (it.id === item.id ? { ...it, rate: val } : it))
+                                );
+                              }}
+                              placeholder="0.00"
+                              inputProps={{ min: 0, step: 0.01, className: 'tabular-nums' }}
+                              sx={{ ...fieldSx, '& .MuiOutlinedInput-input': { ...fieldSx['& .MuiOutlinedInput-input'], fontWeight: 600 } }}
+                            />
+                          </Box>
+                          <Box>
+                            <Typography sx={{ fontSize: 10, fontWeight: 600, color: (t) => (t.palette.mode === 'dark' ? '#cbd5e1' : '#475569'), mb: 0.5 }}>
+                              Discount (%)
+                            </Typography>
+                            <TextField
+                              type="number"
+                              size="small"
+                              fullWidth
+                              value={item.discount}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setQuoteItems((prev) =>
+                                  prev.map((it) => (it.id === item.id ? { ...it, discount: val } : it))
+                                );
+                              }}
+                              placeholder="0"
+                              inputProps={{ min: 0, max: 100, className: 'tabular-nums' }}
+                              sx={fieldSx}
+                            />
+                          </Box>
+                          <Box>
+                            <Typography sx={{ fontSize: 10, fontWeight: 600, color: (t) => (t.palette.mode === 'dark' ? '#cbd5e1' : '#475569'), mb: 0.5 }}>
+                              GST Rate (%)
+                            </Typography>
+                            <Select
+                              size="small"
+                              fullWidth
+                              value={item.gst}
+                              onChange={(e) => {
+                                const val = String(e.target.value);
+                                setQuoteItems((prev) =>
+                                  prev.map((it) => (it.id === item.id ? { ...it, gst: val } : it))
+                                );
+                              }}
+                              className="tabular-nums"
+                              sx={{
+                                borderRadius: '8px',
+                                bgcolor: (t) => (t.palette.mode === 'dark' ? '#0f172a' : '#fff'),
+                                fontSize: 12,
+                                minHeight: 36,
+                                '& .MuiSelect-select': { py: 1, px: 1 },
+                              }}
+                            >
+                              <MenuItem value="0">0% (Nil)</MenuItem>
+                              <MenuItem value="5">5%</MenuItem>
+                              <MenuItem value="12">12%</MenuItem>
+                              <MenuItem value="18">18% (Standard)</MenuItem>
+                              <MenuItem value="28">28%</MenuItem>
+                            </Select>
+                          </Box>
+                          <Box>
+                            <Typography sx={{ fontSize: 10, fontWeight: 600, color: (t) => (t.palette.mode === 'dark' ? '#cbd5e1' : '#475569'), mb: 0.5 }}>
+                              Delivery Lead (Days)
+                            </Typography>
+                            <TextField
+                              type="number"
+                              size="small"
+                              fullWidth
+                              value={item.leadDays}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setQuoteItems((prev) =>
+                                  prev.map((it) => (it.id === item.id ? { ...it, leadDays: val } : it))
+                                );
+                              }}
+                              placeholder="15"
+                              inputProps={{ min: 1, className: 'tabular-nums' }}
+                              sx={fieldSx}
+                            />
+                          </Box>
+                        </Box>
+                      </Stack>
+                    </Paper>
                   );
                 })}
-              </div>
+              </Stack>
 
-              {/* Commercial Terms & Reference */}
-              <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
-                <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                  Commercial Terms & Reference
-                </div>
+              <Paper
+                variant="outlined"
+                sx={{
+                  p: 1.75,
+                  borderRadius: '16px',
+                  bgcolor: 'background.paper',
+                  borderColor: MOBILE_BORDER,
+                }}
+              >
+                <Stack spacing={1.5}>
+                  <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'text.primary' }}>
+                    Commercial Terms & Reference
+                  </Typography>
 
-                <div className="grid grid-cols-2 gap-2.5">
-                  <label className="block space-y-1">
-                    <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
-                      Quotation Ref No. *
-                    </span>
-                    <input
-                      type="text"
-                      value={quoteRef}
-                      onChange={(e) => setQuoteRef(e.target.value)}
-                      className="w-full h-9 px-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold tabular-nums"
-                      placeholder="QT-2026-..."
+                  <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.25 }}>
+                    <Box>
+                      <Typography sx={{ fontSize: 10, fontWeight: 600, color: (t) => (t.palette.mode === 'dark' ? '#cbd5e1' : '#475569'), mb: 0.5 }}>
+                        Quotation Ref No. *
+                      </Typography>
+                      <TextField
+                        size="small"
+                        fullWidth
+                        value={quoteRef}
+                        onChange={(e) => setQuoteRef(e.target.value)}
+                        placeholder="QT-2026-..."
+                        inputProps={{ className: 'tabular-nums' }}
+                        sx={{ ...mutedFieldSx, '& .MuiOutlinedInput-input': { ...mutedFieldSx['& .MuiOutlinedInput-input'], fontWeight: 600 } }}
+                      />
+                    </Box>
+                    <Box>
+                      <Typography sx={{ fontSize: 10, fontWeight: 600, color: (t) => (t.palette.mode === 'dark' ? '#cbd5e1' : '#475569'), mb: 0.5 }}>
+                        Quote Validity
+                      </Typography>
+                      <TextField
+                        size="small"
+                        fullWidth
+                        value={quoteValidity}
+                        onChange={(e) => setQuoteValidity(e.target.value)}
+                        placeholder="30 Days"
+                        inputProps={{ className: 'tabular-nums' }}
+                        sx={mutedFieldSx}
+                      />
+                    </Box>
+                  </Box>
+
+                  <Box>
+                    <Typography sx={{ fontSize: 10, fontWeight: 600, color: (t) => (t.palette.mode === 'dark' ? '#cbd5e1' : '#475569'), mb: 0.5 }}>
+                      Payment Terms
+                    </Typography>
+                    <TextField
+                      size="small"
+                      fullWidth
+                      value={quotePaymentTerms}
+                      onChange={(e) => setQuotePaymentTerms(e.target.value)}
+                      placeholder="30 Days Net"
+                      sx={mutedFieldSx}
                     />
-                  </label>
+                  </Box>
 
-                  <label className="block space-y-1">
-                    <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
-                      Quote Validity
-                    </span>
-                    <input
-                      type="text"
-                      value={quoteValidity}
-                      onChange={(e) => setQuoteValidity(e.target.value)}
-                      className="w-full h-9 px-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs tabular-nums"
-                      placeholder="30 Days"
+                  <Box>
+                    <Typography sx={{ fontSize: 10, fontWeight: 600, color: (t) => (t.palette.mode === 'dark' ? '#cbd5e1' : '#475569'), mb: 0.5 }}>
+                      Vendor Remarks / Notes
+                    </Typography>
+                    <TextField
+                      multiline
+                      minRows={2}
+                      fullWidth
+                      value={quoteRemarks}
+                      onChange={(e) => setQuoteRemarks(e.target.value)}
+                      placeholder="Provide any additional specifications, warranty, or delivery remarks..."
+                      sx={{
+                        '& .MuiOutlinedInput-root': {
+                          borderRadius: '8px',
+                          bgcolor: (t) => (t.palette.mode === 'dark' ? '#1e293b' : '#f8fafc'),
+                          fontSize: 12,
+                        },
+                      }}
                     />
-                  </label>
-                </div>
+                  </Box>
 
-                <label className="block space-y-1">
-                  <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
-                    Payment Terms
-                  </span>
-                  <input
-                    type="text"
-                    value={quotePaymentTerms}
-                    onChange={(e) => setQuotePaymentTerms(e.target.value)}
-                    className="w-full h-9 px-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"
-                    placeholder="30 Days Net"
-                  />
-                </label>
-
-                <label className="block space-y-1">
-                  <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
-                    Vendor Remarks / Notes
-                  </span>
-                  <textarea
-                    rows={2}
-                    value={quoteRemarks}
-                    onChange={(e) => setQuoteRemarks(e.target.value)}
-                    className="w-full p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"
-                    placeholder="Provide any additional specifications, warranty, or delivery remarks..."
-                  />
-                </label>
-
-                {/* Simulated Document Upload */}
-                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
-                  <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
-                    Attached Quotation Document
-                  </span>
-                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <FileUp className="w-4 h-4 text-blue-600 shrink-0" />
-                      <span className="truncate text-[11px] font-medium text-slate-800 dark:text-slate-200">
-                        {quoteHasAttachment
-                          ? `Quotation_Offer_${quotationModalRecord.rfqNo.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`
-                          : 'No document attached'}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setQuoteHasAttachment((v) => !v)}
-                      className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 ml-2 shrink-0"
+                  <Box sx={{ pt: 1, borderTop: 1, borderColor: MOBILE_BORDER }}>
+                    <Typography sx={{ fontSize: 10, fontWeight: 600, color: (t) => (t.palette.mode === 'dark' ? '#cbd5e1' : '#475569'), mb: 0.75 }}>
+                      Attached Quotation Document
+                    </Typography>
+                    <Box
+                      sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        p: 1.25,
+                        borderRadius: '12px',
+                        bgcolor: (t) => (t.palette.mode === 'dark' ? 'rgba(30,41,59,0.8)' : '#f8fafc'),
+                        border: 1,
+                        borderColor: (t) => (t.palette.mode === 'dark' ? '#334155' : '#e2e8f0'),
+                      }}
                     >
-                      {quoteHasAttachment ? 'Remove' : 'Attach'}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+                        <FileUp style={{ width: 16, height: 16, color: '#2563eb', flexShrink: 0 }} />
+                        <Typography
+                          sx={{
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                            fontSize: 11,
+                            fontWeight: 500,
+                            color: (t) => (t.palette.mode === 'dark' ? '#e2e8f0' : '#1e293b'),
+                          }}
+                        >
+                          {quoteHasAttachment
+                            ? `Quotation_Offer_${quotationModalRecord.rfqNo.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`
+                            : 'No document attached'}
+                        </Typography>
+                      </Box>
+                      <Button
+                        type="button"
+                        onClick={() => setQuoteHasAttachment((v) => !v)}
+                        sx={{
+                          minWidth: 0,
+                          p: 0,
+                          ml: 1,
+                          flexShrink: 0,
+                          fontSize: 11,
+                          fontWeight: 600,
+                          color: (t) => (t.palette.mode === 'dark' ? '#60a5fa' : '#2563eb'),
+                          textTransform: 'none',
+                        }}
+                      >
+                        {quoteHasAttachment ? 'Remove' : 'Attach'}
+                      </Button>
+                    </Box>
+                  </Box>
+                </Stack>
+              </Paper>
+            </Box>
 
-            {/* Modal Actions */}
-            <div className="p-4 border-t border-slate-100 dark:border-slate-800 shrink-0 grid grid-cols-2 gap-3 bg-white dark:bg-slate-900">
-              <button
+            <Box
+              sx={{
+                p: 2,
+                borderTop: 1,
+                borderColor: MOBILE_BORDER,
+                flexShrink: 0,
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: 1.5,
+                bgcolor: 'background.paper',
+              }}
+            >
+              <Button
                 type="button"
                 onClick={() => setQuotationModalRecord(null)}
-                className="min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200"
+                variant="outlined"
+                sx={{ ...mobileCancelBtnSx, minHeight: 44, borderRadius: '12px' }}
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 onClick={handleSubmitQuotation}
-                className="min-h-[44px] rounded-xl bg-[#1890ff] hover:bg-blue-600 active:scale-95 text-white text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-sm"
+                variant="contained"
+                sx={{ ...mobilePrimaryBtnSx, minHeight: 44, borderRadius: '12px' }}
               >
-                <Check className="w-4 h-4" />
+                <Check style={{ width: 16, height: 16 }} />
                 Submit Quote
-              </button>
-            </div>
-          </div>
-        </div>
+              </Button>
+            </Box>
+          </Paper>
+        </Box>
       )}
 
       {/* Regret Confirmation Modal */}
       {regretModalRecord && (
-        <div className="absolute inset-0 z-50 bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center p-4">
-          <div className="w-full max-w-[340px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3.5 shadow-2xl animate-fade-in">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <span className="text-[10px] font-bold text-red-600 dark:text-red-400 uppercase tracking-wider">
-                  RFQ Participation
-                </span>
-                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 mt-0.5">
-                  Submit Regret
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setRegretModalRecord(null)}
-                className="min-w-[32px] min-h-[32px] flex items-center justify-center text-slate-400"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+        <Box
+          sx={{
+            ...SHELL_OVERLAY_SX,
+            bgcolor: 'rgba(2,6,23,0.6)',
+            backdropFilter: 'blur(2px)',
+            alignItems: 'center',
+            justifyContent: 'center',
+            p: 2,
+          }}
+        >
+          <Paper
+            className="animate-fade-in"
+            elevation={8}
+            sx={{
+              width: '100%',
+              maxWidth: 340,
+              bgcolor: 'background.paper',
+              border: 1,
+              borderColor: MOBILE_BORDER,
+              borderRadius: '16px',
+              p: 2,
+            }}
+          >
+            <Stack spacing={1.75}>
+              <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1 }}>
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography
+                    sx={{
+                      fontSize: 10,
+                      fontWeight: 700,
+                      color: (t) => (t.palette.mode === 'dark' ? '#f87171' : '#dc2626'),
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.05em',
+                    }}
+                  >
+                    RFQ Participation
+                  </Typography>
+                  <Typography component="h3" sx={{ fontSize: 16, fontWeight: 700, color: 'text.primary', mt: 0.25 }}>
+                    Submit Regret
+                  </Typography>
+                </Box>
+                <IconButton
+                  type="button"
+                  onClick={() => setRegretModalRecord(null)}
+                  sx={{ minWidth: 32, minHeight: 32, color: 'text.disabled' }}
+                >
+                  <X style={{ width: 16, height: 16 }} />
+                </IconButton>
+              </Box>
 
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed tabular-nums">
-              {regretModalRecord.rfqNo} · Confirming regret declines this inquiry and alerts the buyer desk.
-            </p>
+              <Typography className="tabular-nums" sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.625 }}>
+                {regretModalRecord.rfqNo} · Confirming regret declines this inquiry and alerts the buyer desk.
+              </Typography>
 
-            <label className="block space-y-1 text-xs">
-              <span className="font-semibold text-slate-700 dark:text-slate-200">
-                Reason for Regret *
-              </span>
-              <select
-                value={regretReason}
-                onChange={(e) => setRegretReason(e.target.value)}
-                className="w-full h-10 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"
-              >
-                <option value="Unable to meet technical specification">
-                  Unable to meet technical specification
-                </option>
-                <option value="Production capacity fully committed">
-                  Production capacity fully committed
-                </option>
-                <option value="Delivery schedule too tight">
-                  Delivery schedule too tight
-                </option>
-                <option value="Commercial / Payment terms not acceptable">
-                  Commercial / Payment terms not acceptable
-                </option>
-                <option value="Raw material cost volatility">
-                  Raw material cost volatility
-                </option>
-                <option value="Other business reasons">
-                  Other business reasons
-                </option>
-              </select>
-            </label>
+              <Box>
+                <Typography sx={{ fontSize: 12, fontWeight: 600, color: (t) => (t.palette.mode === 'dark' ? '#e2e8f0' : '#334155'), mb: 0.5 }}>
+                  Reason for Regret *
+                </Typography>
+                <Select
+                  size="small"
+                  fullWidth
+                  value={regretReason}
+                  onChange={(e) => setRegretReason(String(e.target.value))}
+                  sx={{
+                    borderRadius: '12px',
+                    bgcolor: (t) => (t.palette.mode === 'dark' ? '#1e293b' : '#f8fafc'),
+                    fontSize: 12,
+                    minHeight: 40,
+                  }}
+                >
+                  <MenuItem value="Unable to meet technical specification">
+                    Unable to meet technical specification
+                  </MenuItem>
+                  <MenuItem value="Production capacity fully committed">
+                    Production capacity fully committed
+                  </MenuItem>
+                  <MenuItem value="Delivery schedule too tight">Delivery schedule too tight</MenuItem>
+                  <MenuItem value="Commercial / Payment terms not acceptable">
+                    Commercial / Payment terms not acceptable
+                  </MenuItem>
+                  <MenuItem value="Raw material cost volatility">Raw material cost volatility</MenuItem>
+                  <MenuItem value="Other business reasons">Other business reasons</MenuItem>
+                </Select>
+              </Box>
 
-            <label className="block space-y-1 text-xs">
-              <span className="font-semibold text-slate-700 dark:text-slate-200">
-                Additional Remarks (Optional)
-              </span>
-              <textarea
-                rows={3}
-                value={regretRemarks}
-                onChange={(e) => setRegretRemarks(e.target.value)}
-                placeholder="Specific justification for the buyer..."
-                className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"
-              />
-            </label>
+              <Box>
+                <Typography sx={{ fontSize: 12, fontWeight: 600, color: (t) => (t.palette.mode === 'dark' ? '#e2e8f0' : '#334155'), mb: 0.5 }}>
+                  Additional Remarks (Optional)
+                </Typography>
+                <TextField
+                  multiline
+                  minRows={3}
+                  fullWidth
+                  value={regretRemarks}
+                  onChange={(e) => setRegretRemarks(e.target.value)}
+                  placeholder="Specific justification for the buyer..."
+                  sx={{
+                    '& .MuiOutlinedInput-root': {
+                      borderRadius: '12px',
+                      bgcolor: (t) => (t.palette.mode === 'dark' ? '#1e293b' : '#f8fafc'),
+                      fontSize: 12,
+                    },
+                  }}
+                />
+              </Box>
 
-            <div className="grid grid-cols-2 gap-2.5 pt-1">
-              <button
-                type="button"
-                onClick={() => setRegretModalRecord(null)}
-                className="min-h-[42px] rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmRegret}
-                className="min-h-[42px] rounded-xl bg-[#ff4d4f] hover:bg-red-600 active:scale-95 text-white text-xs font-bold uppercase tracking-wider shadow-xs"
-              >
-                CONFIRM REGRET
-              </button>
-            </div>
-          </div>
-        </div>
+              <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.25, pt: 0.5 }}>
+                <Button
+                  type="button"
+                  onClick={() => setRegretModalRecord(null)}
+                  variant="outlined"
+                  sx={{ ...mobileCancelBtnSx, minHeight: 42, borderRadius: '12px' }}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  onClick={handleConfirmRegret}
+                  variant="contained"
+                  sx={mobileRegretConfirmBtnSx}
+                >
+                  CONFIRM REGRET
+                </Button>
+              </Box>
+            </Stack>
+          </Paper>
+        </Box>
       )}
 
       {/* Terms and Conditions Sheet */}
       {termsModalRecord && (
-        <div className="absolute inset-0 z-50 bg-slate-950/60 backdrop-blur-[2px] flex items-end">
-          <div
-            className={`w-full max-h-[85%] flex flex-col bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 shadow-2xl animate-fade-in ${
-              platform === 'android' ? 'rounded-t-[28px]' : 'rounded-t-3xl'
-            }`}
+        <Box
+          sx={{
+            ...SHELL_OVERLAY_SX,
+            // keep legacy keys overwritten below
+            zIndex: 1300,
+            bgcolor: 'rgba(2,6,23,0.6)',
+            backdropFilter: 'blur(2px)',
+            display: 'flex',
+            alignItems: 'flex-end',
+          }}
+        >
+          <Paper
+            className="animate-fade-in"
+            elevation={8}
+            sx={{
+              width: '100%',
+              maxHeight: '85%',
+              display: 'flex',
+              flexDirection: 'column',
+              bgcolor: 'background.paper',
+              borderTop: 1,
+              borderColor: MOBILE_BORDER,
+              borderRadius: `${sheetRadius} ${sheetRadius} 0 0`,
+            }}
           >
-            <div className="pt-2.5 pb-3 px-4 border-b border-slate-100 dark:border-slate-800 shrink-0">
-              <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700 mx-auto mb-2.5" />
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-blue-600" />
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+            <Box sx={{ pt: 1.25, pb: 1.5, px: 2, borderBottom: 1, borderColor: MOBILE_BORDER, flexShrink: 0 }}>
+              <Box
+                sx={{
+                  width: 40,
+                  height: 4,
+                  borderRadius: 999,
+                  bgcolor: (t) => (t.palette.mode === 'dark' ? '#334155' : '#cbd5e1'),
+                  mx: 'auto',
+                  mb: 1.25,
+                }}
+              />
+              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <ShieldCheck style={{ width: 16, height: 16, color: '#2563eb' }} />
+                  <Typography component="h3" sx={{ fontSize: 14, fontWeight: 700, color: 'text.primary' }}>
                     Terms & Conditions
-                  </h3>
-                </div>
-                <button
+                  </Typography>
+                </Box>
+                <IconButton
                   type="button"
                   onClick={() => setTermsModalRecord(null)}
-                  className="min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-400"
+                  sx={{ minWidth: 36, minHeight: 36, color: 'text.disabled' }}
                 >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+                  <X style={{ width: 16, height: 16 }} />
+                </IconButton>
+              </Box>
+              <Typography className="tabular-nums" sx={{ fontSize: 11, color: 'text.secondary', mt: 0.25 }}>
                 RFQ No: {termsModalRecord.rfqNo}
-              </div>
-            </div>
+              </Typography>
+            </Box>
 
-            <div className="flex-1 overflow-y-auto p-4 space-y-3.5 thin-scrollbar text-xs leading-relaxed text-slate-700 dark:text-slate-300">
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1">
-                <div className="font-bold text-slate-900 dark:text-slate-100">1. Quotation Validity & Pricing</div>
-                <p>
-                  Prices submitted must remain firm and binding for a minimum period of 30 days from the RFQ deadline. Any subsequent price escalation will not be entertained.
-                </p>
-              </div>
+            <Box
+              className="thin-scrollbar"
+              sx={{
+                flex: 1,
+                overflowY: 'auto',
+                p: 2,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 1.75,
+                fontSize: 12,
+                lineHeight: 1.625,
+                color: (t) => (t.palette.mode === 'dark' ? '#cbd5e1' : '#334155'),
+              }}
+            >
+              {[
+                {
+                  title: '1. Quotation Validity & Pricing',
+                  body: 'Prices submitted must remain firm and binding for a minimum period of 30 days from the RFQ deadline. Any subsequent price escalation will not be entertained.',
+                },
+                {
+                  title: '2. Quality Compliance & Inspection',
+                  body: 'All materials must strictly conform to specified technical drawings, HSN, and chemical/physical parameters. Buyer reserves the right to conduct pre-dispatch inspection.',
+                },
+                {
+                  title: '3. Delivery Schedule & Liquidated Damages',
+                  body: 'Timely delivery is of the essence. In case of delay, liquidated damages at 0.5% per week (up to 5% maximum) may be deducted from the invoice amount.',
+                },
+                {
+                  title: '4. Payment & Billing Terms',
+                  body: 'Invoices must reference the official Purchase Order number and include valid e-way bills. Payments will be disbursed per agreed credit days post GRN creation.',
+                },
+                {
+                  title: '5. Confidentiality & Intellectual Property',
+                  body: 'The vendor agrees to keep all drawings, part specifications, and pricing strictly confidential without disclosure to any third party.',
+                },
+              ].map((section) => (
+                <Paper
+                  key={section.title}
+                  variant="outlined"
+                  sx={{
+                    p: 1.5,
+                    borderRadius: '12px',
+                    bgcolor: (t) => (t.palette.mode === 'dark' ? 'rgba(30,41,59,0.6)' : '#f8fafc'),
+                    borderColor: (t) => (t.palette.mode === 'dark' ? '#334155' : '#e2e8f0'),
+                  }}
+                >
+                  <Typography sx={{ fontWeight: 700, color: 'text.primary', mb: 0.5 }}>{section.title}</Typography>
+                  <Typography component="p" sx={{ fontSize: 12, m: 0 }}>
+                    {section.body}
+                  </Typography>
+                </Paper>
+              ))}
+            </Box>
 
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1">
-                <div className="font-bold text-slate-900 dark:text-slate-100">2. Quality Compliance & Inspection</div>
-                <p>
-                  All materials must strictly conform to specified technical drawings, HSN, and chemical/physical parameters. Buyer reserves the right to conduct pre-dispatch inspection.
-                </p>
-              </div>
-
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1">
-                <div className="font-bold text-slate-900 dark:text-slate-100">3. Delivery Schedule & Liquidated Damages</div>
-                <p>
-                  Timely delivery is of the essence. In case of delay, liquidated damages at 0.5% per week (up to 5% maximum) may be deducted from the invoice amount.
-                </p>
-              </div>
-
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1">
-                <div className="font-bold text-slate-900 dark:text-slate-100">4. Payment & Billing Terms</div>
-                <p>
-                  Invoices must reference the official Purchase Order number and include valid e-way bills. Payments will be disbursed per agreed credit days post GRN creation.
-                </p>
-              </div>
-
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1">
-                <div className="font-bold text-slate-900 dark:text-slate-100">5. Confidentiality & Intellectual Property</div>
-                <p>
-                  The vendor agrees to keep all drawings, part specifications, and pricing strictly confidential without disclosure to any third party.
-                </p>
-              </div>
-            </div>
-
-            <div className="p-4 border-t border-slate-100 dark:border-slate-800 shrink-0 bg-white dark:bg-slate-900">
-              <button
+            <Box sx={{ p: 2, borderTop: 1, borderColor: MOBILE_BORDER, flexShrink: 0, bgcolor: 'background.paper' }}>
+              <Button
                 type="button"
+                fullWidth
                 onClick={() => {
                   onNotify('Terms and conditions acknowledged');
                   setTermsModalRecord(null);
                 }}
-                className="w-full min-h-[44px] rounded-xl bg-blue-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5"
+                variant="contained"
+                sx={{ ...mobilePrimaryBtnSx, minHeight: 44, borderRadius: '12px' }}
               >
-                <CheckCircle2 className="w-4 h-4" />
+                <CheckCircle2 style={{ width: 16, height: 16 }} />
                 I Understand & Acknowledge
-              </button>
-            </div>
-          </div>
-        </div>
+              </Button>
+            </Box>
+          </Paper>
+        </Box>
       )}
     </>
   );
@@ -1073,572 +1470,624 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
     const rfqForm = selectedRecord.rfqForm;
 
     if (!rfqForm) {
+      const metaLabelSx = { fontSize: 11, color: 'text.secondary' } as const;
+      const metaValueSx = { fontWeight: 600, mt: 0.25, fontSize: 12, color: 'text.primary' } as const;
       return (
-        <div className="relative flex-1 flex flex-col min-h-0">
-          <div className="flex-1 overflow-y-auto px-4 pt-3.5 pb-6 space-y-3 thin-scrollbar">
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-2.5">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                    View RFQ Form
-                  </div>
-                  <h2 className="text-base font-bold tracking-tight mt-0.5 break-all tabular-nums">
-                    {selectedRecord.rfqNo}
-                  </h2>
-                </div>
-                <span
-                  className={`text-xs font-bold shrink-0 ${statusTone(selectedRecord.transactionStatus)}`}
+        <Box sx={{ position: 'relative', flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+          <Box className="thin-scrollbar" sx={{ flex: 1, overflowY: 'auto', px: 2, pt: 1.75, pb: 3 }}>
+            <Paper
+              variant="outlined"
+              sx={{ ...mobileCardSx, p: 2 }}
+            >
+              <Stack spacing={1.25}>
+                <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1 }}>
+                  <Box sx={{ minWidth: 0 }}>
+                    <Typography sx={metaLabelSx}>View RFQ Form</Typography>
+                    <Typography
+                      component="h2"
+                      className="tabular-nums"
+                      sx={{ fontSize: 16, fontWeight: 700, letterSpacing: '-0.025em', mt: 0.25, wordBreak: 'break-all' }}
+                    >
+                      {selectedRecord.rfqNo}
+                    </Typography>
+                  </Box>
+                  <Typography
+                    component="span"
+                    sx={{ fontSize: 12, fontWeight: 700, flexShrink: 0, ...statusToneSx(selectedRecord.transactionStatus) }}
+                  >
+                    {selectedRecord.transactionStatus}
+                  </Typography>
+                </Box>
+
+                <Box
+                  sx={{
+                    pt: 1.25,
+                    borderTop: 1,
+                    borderColor: MOBILE_BORDER,
+                    display: 'grid',
+                    gridTemplateColumns: '1fr 1fr',
+                    gap: 1.5,
+                    fontSize: 12,
+                  }}
                 >
-                  {selectedRecord.transactionStatus}
-                </span>
-              </div>
+                  <Box>
+                    <Typography sx={metaLabelSx}>Group RFQ No.</Typography>
+                    <Typography className="tabular-nums" sx={metaValueSx}>{selectedRecord.groupRfqNo}</Typography>
+                  </Box>
+                  <Box>
+                    <Typography sx={metaLabelSx}>RFQ Date</Typography>
+                    <Typography className="tabular-nums" sx={metaValueSx}>{selectedRecord.rfqDate}</Typography>
+                  </Box>
+                  <Box>
+                    <Typography sx={metaLabelSx}>Validity Date</Typography>
+                    <Typography className="tabular-nums" sx={metaValueSx}>{selectedRecord.validityDate}</Typography>
+                  </Box>
+                  <Box>
+                    <Typography sx={metaLabelSx}>Last Action</Typography>
+                    <Typography sx={{ ...metaValueSx, ...lastActionToneSx(selectedRecord.lastAction) }}>
+                      {selectedRecord.lastAction}
+                    </Typography>
+                  </Box>
+                  <Box>
+                    <Typography sx={metaLabelSx}>Last Action Date</Typography>
+                    <Typography className="tabular-nums" sx={metaValueSx}>{selectedRecord.lastActionDate}</Typography>
+                  </Box>
+                  <Box>
+                    <Typography sx={metaLabelSx}>Quotation Validity Date</Typography>
+                    <Typography className="tabular-nums" sx={metaValueSx}>{selectedRecord.quotationValidityDate}</Typography>
+                  </Box>
+                  <Box>
+                    <Typography sx={metaLabelSx}>Destination Code</Typography>
+                    <Typography className="font-mono" sx={metaValueSx}>{selectedRecord.destinationCode}</Typography>
+                  </Box>
+                  <Box>
+                    <Typography sx={metaLabelSx}>Quotation Ref No.</Typography>
+                    <Typography className="tabular-nums" sx={metaValueSx}>{selectedRecord.quotationRefNo}</Typography>
+                  </Box>
+                </Box>
 
-              <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 gap-3 text-xs">
-                <div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">Group RFQ No.</div>
-                  <div className="font-semibold mt-0.5 tabular-nums">{selectedRecord.groupRfqNo}</div>
-                </div>
-                <div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">RFQ Date</div>
-                  <div className="font-semibold mt-0.5 tabular-nums">{selectedRecord.rfqDate}</div>
-                </div>
-                <div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">Validity Date</div>
-                  <div className="font-semibold mt-0.5 tabular-nums">{selectedRecord.validityDate}</div>
-                </div>
-                <div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">Last Action</div>
-                  <div className={`font-semibold mt-0.5 ${lastActionTone(selectedRecord.lastAction)}`}>
-                    {selectedRecord.lastAction}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">Last Action Date</div>
-                  <div className="font-semibold mt-0.5 tabular-nums">
-                    {selectedRecord.lastActionDate}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Quotation Validity Date
-                  </div>
-                  <div className="font-semibold mt-0.5 tabular-nums">
-                    {selectedRecord.quotationValidityDate}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">Destination Code</div>
-                  <div className="font-mono font-semibold mt-0.5">{selectedRecord.destinationCode}</div>
-                </div>
-                <div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Quotation Ref No.
-                  </div>
-                  <div className="font-semibold mt-0.5 tabular-nums">
-                    {selectedRecord.quotationRefNo}
-                  </div>
-                </div>
-              </div>
+                <Stack spacing={1.25} sx={{ pt: 1.25, borderTop: 1, borderColor: MOBILE_BORDER, fontSize: 12 }}>
+                  <Box>
+                    <Typography sx={metaLabelSx}>Destination</Typography>
+                    <Typography sx={metaValueSx}>
+                      {selectedRecord.destinations && selectedRecord.destinations.length > 0
+                        ? selectedRecord.destinations.join(' · ')
+                        : selectedRecord.destinationName}
+                    </Typography>
+                  </Box>
 
-              <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 space-y-2.5 text-xs">
-                <div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">Destination</div>
-                  <div className="font-semibold mt-0.5 text-slate-900 dark:text-slate-100">
-                    {selectedRecord.destinations && selectedRecord.destinations.length > 0
-                      ? selectedRecord.destinations.join(' · ')
-                      : selectedRecord.destinationName}
-                  </div>
-                </div>
+                  {(selectedRecord.categoryName || selectedRecord.categoryCode) && (
+                    <Box>
+                      <Typography sx={metaLabelSx}>Category</Typography>
+                      <Typography sx={metaValueSx}>
+                        {selectedRecord.categoryName}
+                        {selectedRecord.categoryCode ? ` (${selectedRecord.categoryCode})` : ''}
+                      </Typography>
+                    </Box>
+                  )}
 
-                {(selectedRecord.categoryName || selectedRecord.categoryCode) && (
-                  <div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Category</div>
-                    <div className="font-semibold mt-0.5 text-slate-900 dark:text-slate-100">
-                      {selectedRecord.categoryName}
-                      {selectedRecord.categoryCode ? ` (${selectedRecord.categoryCode})` : ''}
-                    </div>
-                  </div>
-                )}
+                  {(selectedRecord.itemizeFlag === 'Y' ||
+                    (selectedRecord.rfqVariantFlags && selectedRecord.rfqVariantFlags.length > 0)) && (
+                    <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.5 }}>
+                      {selectedRecord.itemizeFlag === 'Y' && (
+                        <Box>
+                          <Typography sx={metaLabelSx}>Itemize</Typography>
+                          <Typography sx={metaValueSx}>IV</Typography>
+                        </Box>
+                      )}
+                      {selectedRecord.rfqVariantFlags && selectedRecord.rfqVariantFlags.length > 0 && (
+                        <Box>
+                          <Typography sx={metaLabelSx}>RFQ Variant Flags</Typography>
+                          <Typography sx={metaValueSx}>{selectedRecord.rfqVariantFlags.join(' · ')}</Typography>
+                        </Box>
+                      )}
+                    </Box>
+                  )}
 
-                {(selectedRecord.itemizeFlag === 'Y' ||
-                  (selectedRecord.rfqVariantFlags && selectedRecord.rfqVariantFlags.length > 0)) && (
-                  <div className="grid grid-cols-2 gap-3">
-                    {selectedRecord.itemizeFlag === 'Y' && (
-                      <div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">Itemize</div>
-                        <div className="font-semibold mt-0.5 text-slate-900 dark:text-slate-100">
-                          IV
-                        </div>
-                      </div>
-                    )}
-                    {selectedRecord.rfqVariantFlags && selectedRecord.rfqVariantFlags.length > 0 && (
-                      <div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                          RFQ Variant Flags
-                        </div>
-                        <div className="font-semibold mt-0.5 text-slate-900 dark:text-slate-100">
-                          {selectedRecord.rfqVariantFlags.join(' · ')}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
+                  {selectedRecord.quotationJustification && (
+                    <Box>
+                      <Typography sx={metaLabelSx}>Justification</Typography>
+                      <Typography sx={{ fontWeight: 500, mt: 0.25, fontSize: 12, color: (t) => (t.palette.mode === 'dark' ? '#e2e8f0' : '#1e293b') }}>
+                        {selectedRecord.quotationJustification}
+                      </Typography>
+                    </Box>
+                  )}
+                </Stack>
+              </Stack>
+            </Paper>
+          </Box>
 
-                {selectedRecord.quotationJustification && (
-                  <div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Justification
-                    </div>
-                    <div className="font-medium mt-0.5 text-slate-800 dark:text-slate-200">
-                      {selectedRecord.quotationJustification}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
+          {renderRfqActionFooter(selectedRecord)}
 
-          {/* RFQ Action Footer as in Image 1 */}
-          <div className="shrink-0 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-4 py-3 space-y-2.5 shadow-lg">
-            <div>
-              <button
-                type="button"
-                onClick={() => setTermsModalRecord(selectedRecord)}
-                className="text-xs font-semibold text-[#1890ff] dark:text-blue-400 hover:underline inline-flex items-center"
-              >
-                View Terms and Conditions
-              </button>
-            </div>
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => handleOpenRegret(selectedRecord)}
-                className="min-h-[36px] px-4 rounded-md bg-[#ff4d4f] hover:bg-red-600 active:scale-95 text-white text-xs font-bold uppercase tracking-wider transition-all shadow-xs"
-              >
-                REGRET
-              </button>
-              <button
-                type="button"
-                onClick={() => handleOpenQuotation(selectedRecord)}
-                className="min-h-[36px] px-4 rounded-md bg-[#1890ff] hover:bg-blue-600 active:scale-95 text-white text-xs font-bold uppercase tracking-wider transition-all shadow-xs"
-              >
-                QUOTATION
-              </button>
-            </div>
-          </div>
-
-          {/* Action Modals */}
           {renderActionModals()}
-        </div>
+        </Box>
       );
     }
 
+    const detailLabelSx = { ...mobileMutedSx, fontWeight: 500 } as const;
+    const detailValueSx = { fontWeight: 500, color: 'text.primary', fontSize: 12, lineHeight: 1.4 } as const;
+    const avatarSx = {
+      width: 40,
+      height: 40,
+      borderRadius: '9999px',
+      bgcolor: 'primary.main',
+      color: '#fff',
+      fontWeight: 700,
+      fontSize: 14,
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+    } as const;
+    const iconMutedStyle = { width: 14, height: 14, color: '#8091a7', flexShrink: 0, marginTop: 2 } as const;
+
     return (
-      <div className="relative flex-1 flex flex-col min-h-0">
-        {/* View RFQ Form Header & Tab Switcher */}
-        <div className="shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 pt-3 pb-0 space-y-2.5">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 tabular-nums truncate">
-                {selectedRecord.rfqNo}
-              </div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                Category Name : {rfqForm.categoryName} · Category Code : {rfqForm.categoryCode}
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1.5 shrink-0">
-              <select
-                aria-label="Select Language"
-                value={selectedLanguage}
-                onChange={(e) => {
-                  setSelectedLanguage(e.target.value);
-                  onNotify(`Language: ${e.target.value}`);
-                }}
-                className="h-9 px-2 rounded-lg text-[11px] font-medium bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200"
-              >
-                <option value="Select Language">Select Language</option>
-                <option value="English">English</option>
-              </select>
-
-              <button
-                type="button"
-                onClick={() => setThreadOpen(true)}
-                aria-label="Transaction Thread"
-                title="Transaction Thread"
-                className="min-w-[40px] min-h-[40px] rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-colors"
-              >
-                <TransactionThreadIcon />
-              </button>
-            </div>
-          </div>
-
-          {/* 3 Form Section Tabs: RFQ DETAILS | ITEM DETAILS | ADDITIONAL INFO */}
-          <div className="grid grid-cols-3 gap-1">
-            {(
-              [
-                { id: 'rfq-details', label: 'RFQ DETAILS' },
-                { id: 'item-details', label: 'ITEM DETAILS' },
-                { id: 'additional-info', label: 'ADDITIONAL INFO' },
-              ] as const
-            ).map((tab) => {
-              const active = rfqTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setRfqTab(tab.id)}
-                  className={`min-h-[40px] px-1 text-[11px] font-semibold tracking-tight whitespace-nowrap border-b-2 transition-colors ${
-                    active
-                      ? 'border-blue-600 text-blue-700 dark:text-blue-400'
-                      : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-                  }`}
+      <Box sx={{ position: 'relative', flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, bgcolor: 'background.default' }}>
+        <Box
+          sx={{
+            flexShrink: 0,
+            bgcolor: 'background.paper',
+            borderBottom: '1px solid',
+            borderColor: MOBILE_BORDER,
+            px: 2,
+            pt: 1.5,
+            pb: 0,
+          }}
+        >
+          <Stack spacing={1}>
+            <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1.25 }}>
+              <Box sx={{ minWidth: 0, flex: 1 }}>
+                <Typography
+                  className="tabular-nums"
+                  sx={{
+                    ...mobileTitleSx,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
                 >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+                  {selectedRecord.rfqNo}
+                </Typography>
+                <Typography
+                  sx={{
+                    ...mobileMutedSx,
+                    mt: 0.35,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {rfqForm.categoryName}
+                  <Box component="span" sx={{ color: 'text.disabled', mx: 0.75 }}>·</Box>
+                  {rfqForm.categoryCode}
+                </Typography>
+              </Box>
 
-        {/* Scrollable View RFQ Form Content */}
-        <div className="flex-1 overflow-y-auto px-4 pt-3.5 pb-28 space-y-3 thin-scrollbar">
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexShrink: 0 }}>
+                <Select
+                  aria-label="Language"
+                  size="small"
+                  displayEmpty
+                  value={selectedLanguage === 'Select Language' ? '' : selectedLanguage}
+                  onChange={(e) => {
+                    const next = String(e.target.value) || 'Select Language';
+                    setSelectedLanguage(next);
+                    if (next !== 'Select Language') onNotify(`Language: ${next}`);
+                  }}
+                  renderValue={(value) => (value ? String(value) : 'Language')}
+                  sx={{
+                    height: 36,
+                    minWidth: 108,
+                    fontSize: 12,
+                    fontWeight: 500,
+                    borderRadius: '8px',
+                    bgcolor: 'background.paper',
+                    color: 'text.primary',
+                    '& .MuiOutlinedInput-notchedOutline': { borderColor: MOBILE_BORDER },
+                    '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: 'grey.300' },
+                    '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: 'primary.main' },
+                    '& .MuiSelect-select': { py: 0.75, px: 1.25 },
+                  }}
+                >
+                  <MenuItem value="">Language</MenuItem>
+                  <MenuItem value="English">English</MenuItem>
+                </Select>
+
+                <IconButton
+                  type="button"
+                  onClick={() => setThreadOpen(true)}
+                  aria-label="Transaction Thread"
+                  title="Transaction Thread"
+                  sx={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: '8px',
+                    bgcolor: 'background.paper',
+                    border: '1px solid',
+                    borderColor: MOBILE_BORDER,
+                    color: 'text.secondary',
+                    '&:hover': { bgcolor: 'grey.50', borderColor: 'grey.300' },
+                  }}
+                >
+                  <TransactionThreadIcon />
+                </IconButton>
+              </Box>
+            </Box>
+
+            <Tabs
+              value={rfqTab}
+              onChange={(_, value: RfqFormTab) => setRfqTab(value)}
+              variant="fullWidth"
+              sx={mobileUnderlineTabsSx}
+            >
+              <Tab value="rfq-details" label="RFQ details" />
+              <Tab value="item-details" label="Item details" />
+              <Tab value="additional-info" label="Additional info" />
+            </Tabs>
+          </Stack>
+        </Box>
+
+        <Box className="thin-scrollbar" sx={{ flex: 1, overflowY: 'auto', px: 2, pt: 1.75, pb: 14 }}>
+          <Stack spacing={1.5}>
           {rfqTab === 'rfq-details' && (
             <>
-              {/* Vendor Details + Expandable Contact Person & Vendor Info */}
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
-                <button
+              <Paper elevation={0} sx={{ ...mobileCardSx, overflow: 'hidden' }}>
+                <Box
+                  component="button"
                   type="button"
                   onClick={() => setVendorExpanded((v) => !v)}
-                  className="w-full p-4 flex items-center justify-between text-left"
+                  sx={{
+                    width: '100%',
+                    p: 2,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    textAlign: 'left',
+                    border: 0,
+                    bgcolor: 'transparent',
+                    cursor: 'pointer',
+                    color: 'inherit',
+                  }}
                 >
-                  <div className="space-y-1.5 min-w-0">
-                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                      Vendor Details
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-blue-600 text-white font-bold text-sm flex items-center justify-center shrink-0">
-                        {rfqForm.vendorDetails.initials}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                  <Stack spacing={0.75} sx={{ minWidth: 0 }}>
+                    <Typography sx={detailLabelSx}>Vendor Details</Typography>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                      <Box sx={avatarSx}>{rfqForm.vendorDetails.initials}</Box>
+                      <Box sx={{ minWidth: 0 }}>
+                        <Typography
+                          sx={{
+                            fontSize: 14,
+                            fontWeight: 600,
+                            color: 'text.primary',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
                           {rfqForm.vendorDetails.name}
-                        </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                        </Typography>
+                        <Typography className="tabular-nums" sx={{ fontSize: 12, color: 'text.secondary' }}>
                           {rfqForm.vendorDetails.code}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                  <span className="min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-500">
+                        </Typography>
+                      </Box>
+                    </Box>
+                  </Stack>
+                  <Box sx={{ minWidth: 36, minHeight: 36, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'text.secondary' }}>
                     {vendorExpanded ? (
-                      <ChevronUp className="w-4 h-4" />
+                      <ChevronUp style={{ width: 16, height: 16 }} />
                     ) : (
-                      <ChevronDown className="w-4 h-4" />
+                      <ChevronDown style={{ width: 16, height: 16 }} />
                     )}
-                  </span>
-                </button>
+                  </Box>
+                </Box>
 
-                {vendorExpanded && (
-                  <div className="border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 divide-y divide-slate-200 dark:divide-slate-800">
-                    <div className="p-4 space-y-2.5">
-                      <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                <Collapse in={vendorExpanded}>
+                  <Box
+                    sx={{
+                      borderTop: 1,
+                      borderColor: MOBILE_BORDER,
+                      bgcolor: (t) => (t.palette.mode === 'dark' ? 'rgba(30,41,59,0.4)' : 'rgba(248,250,252,0.7)'),
+                    }}
+                  >
+                    <Box sx={{ p: 2, borderBottom: 1, borderColor: MOBILE_BORDER }}>
+                      <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'text.primary', mb: 1.25 }}>
                         Contact Person
-                      </div>
-                      <div className="space-y-2 text-xs">
-                        <div className="flex items-start gap-2.5">
-                          <User className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
-                          <div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                              Contact Person
-                            </div>
-                            <div className="font-medium text-slate-900 dark:text-slate-100">
-                              {rfqForm.vendorDetails.contactPerson.name}
-                            </div>
-                          </div>
-                        </div>
-                        <div className="flex items-start gap-2.5">
-                          <Mail className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
-                          <div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                              Mail I&apos;D
-                            </div>
-                            <div className="font-medium text-slate-900 dark:text-slate-100">
-                              {rfqForm.vendorDetails.contactPerson.mailId}
-                            </div>
-                          </div>
-                        </div>
-                        <div className="flex items-start gap-2.5">
-                          <Phone className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
-                          <div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                              Phone No
-                            </div>
-                            <div className="font-medium text-slate-900 dark:text-slate-100">
-                              {rfqForm.vendorDetails.contactPerson.phoneNo}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
+                      </Typography>
+                      <Stack spacing={1} sx={{ fontSize: 12 }}>
+                        <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25 }}>
+                          <User style={iconMutedStyle} />
+                          <Box>
+                            <Typography sx={detailLabelSx}>Contact Person</Typography>
+                            <Typography sx={detailValueSx}>{rfqForm.vendorDetails.contactPerson.name}</Typography>
+                          </Box>
+                        </Box>
+                        <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25 }}>
+                          <Mail style={iconMutedStyle} />
+                          <Box>
+                            <Typography sx={detailLabelSx}>Mail I&apos;D</Typography>
+                            <Typography sx={detailValueSx}>{rfqForm.vendorDetails.contactPerson.mailId}</Typography>
+                          </Box>
+                        </Box>
+                        <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25 }}>
+                          <Phone style={iconMutedStyle} />
+                          <Box>
+                            <Typography sx={detailLabelSx}>Phone No</Typography>
+                            <Typography sx={detailValueSx}>{rfqForm.vendorDetails.contactPerson.phoneNo}</Typography>
+                          </Box>
+                        </Box>
+                      </Stack>
+                    </Box>
 
-                    <div className="p-4 space-y-2.5">
-                      <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                    <Box sx={{ p: 2 }}>
+                      <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'text.primary', mb: 1.25 }}>
                         Vendor Info
-                      </div>
-                      <div className="space-y-2 text-xs">
-                        <div className="flex items-start gap-2.5">
-                          <Mail className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
-                          <div className="min-w-0">
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                              Mail I&apos;D
-                            </div>
-                            <div className="font-medium text-slate-900 dark:text-slate-100 break-all">
+                      </Typography>
+                      <Stack spacing={1} sx={{ fontSize: 12 }}>
+                        <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25 }}>
+                          <Mail style={iconMutedStyle} />
+                          <Box sx={{ minWidth: 0 }}>
+                            <Typography sx={detailLabelSx}>Mail I&apos;D</Typography>
+                            <Typography sx={{ ...detailValueSx, wordBreak: 'break-all' }}>
                               {rfqForm.vendorDetails.vendorInfo.mailId}
-                            </div>
-                          </div>
-                        </div>
-                        <div className="flex items-start gap-2.5">
-                          <Phone className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
-                          <div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                              Phone No
-                            </div>
-                            <div className="font-medium text-slate-900 dark:text-slate-100">
-                              {rfqForm.vendorDetails.vendorInfo.phoneNo}
-                            </div>
-                          </div>
-                        </div>
-                        <div className="flex items-start gap-2.5">
-                          <Wrench className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
-                          <div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                              Industry Type
-                            </div>
-                            <div className="font-medium text-slate-900 dark:text-slate-100">
-                              {rfqForm.vendorDetails.vendorInfo.industryType}
-                            </div>
-                          </div>
-                        </div>
-                        <div className="flex items-start gap-2.5">
-                          <User className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
-                          <div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                              Sender
-                            </div>
-                            <div className="font-medium text-slate-900 dark:text-slate-100">
-                              {rfqForm.vendorDetails.vendorInfo.sender}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
+                            </Typography>
+                          </Box>
+                        </Box>
+                        <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25 }}>
+                          <Phone style={iconMutedStyle} />
+                          <Box>
+                            <Typography sx={detailLabelSx}>Phone No</Typography>
+                            <Typography sx={detailValueSx}>{rfqForm.vendorDetails.vendorInfo.phoneNo}</Typography>
+                          </Box>
+                        </Box>
+                        <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25 }}>
+                          <Wrench style={iconMutedStyle} />
+                          <Box>
+                            <Typography sx={detailLabelSx}>Industry Type</Typography>
+                            <Typography sx={detailValueSx}>{rfqForm.vendorDetails.vendorInfo.industryType}</Typography>
+                          </Box>
+                        </Box>
+                        <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25 }}>
+                          <User style={iconMutedStyle} />
+                          <Box>
+                            <Typography sx={detailLabelSx}>Sender</Typography>
+                            <Typography sx={detailValueSx}>{rfqForm.vendorDetails.vendorInfo.sender}</Typography>
+                          </Box>
+                        </Box>
+                      </Stack>
+                    </Box>
+                  </Box>
+                </Collapse>
+              </Paper>
 
-              {/* Buyer Details + Expandable Buyer Info */}
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
-                <button
+              <Paper elevation={0} sx={{ ...mobileCardSx, overflow: 'hidden' }}>
+                <Box
+                  component="button"
                   type="button"
                   onClick={() => setBuyerExpanded((v) => !v)}
-                  className="w-full p-4 flex items-center justify-between text-left"
+                  sx={{
+                    width: '100%',
+                    p: 2,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    textAlign: 'left',
+                    border: 0,
+                    bgcolor: 'transparent',
+                    cursor: 'pointer',
+                    color: 'inherit',
+                  }}
                 >
-                  <div className="space-y-1.5 min-w-0">
-                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                      Buyer Details
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-blue-600 text-white font-bold text-sm flex items-center justify-center shrink-0">
-                        {rfqForm.buyerDetails.initials}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                  <Stack spacing={0.75} sx={{ minWidth: 0 }}>
+                    <Typography sx={detailLabelSx}>Buyer Details</Typography>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                      <Box sx={avatarSx}>{rfqForm.buyerDetails.initials}</Box>
+                      <Box sx={{ minWidth: 0 }}>
+                        <Typography
+                          sx={{
+                            fontSize: 14,
+                            fontWeight: 600,
+                            color: 'text.primary',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
                           {rfqForm.buyerDetails.name}
-                        </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums truncate">
+                        </Typography>
+                        <Typography
+                          className="tabular-nums"
+                          sx={{
+                            fontSize: 12,
+                            color: 'text.secondary',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
                           {rfqForm.buyerDetails.phonesSummary}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                  <span className="min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-500">
+                        </Typography>
+                      </Box>
+                    </Box>
+                  </Stack>
+                  <Box sx={{ minWidth: 36, minHeight: 36, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'text.secondary' }}>
                     {buyerExpanded ? (
-                      <ChevronUp className="w-4 h-4" />
+                      <ChevronUp style={{ width: 16, height: 16 }} />
                     ) : (
-                      <ChevronDown className="w-4 h-4" />
+                      <ChevronDown style={{ width: 16, height: 16 }} />
                     )}
-                  </span>
-                </button>
+                  </Box>
+                </Box>
 
-                {buyerExpanded && (
-                  <div className="border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4 space-y-2.5">
-                    <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                <Collapse in={buyerExpanded}>
+                  <Box
+                    sx={{
+                      borderTop: 1,
+                      borderColor: MOBILE_BORDER,
+                      bgcolor: (t) => (t.palette.mode === 'dark' ? 'rgba(30,41,59,0.4)' : 'rgba(248,250,252,0.7)'),
+                      p: 2,
+                    }}
+                  >
+                    <Typography sx={{ fontSize: 12, fontWeight: 700, color: 'text.primary', mb: 1.25 }}>
                       Buyer Info
-                    </div>
-                    <div className="space-y-2.5 text-xs">
-                      <div className="flex items-start gap-2.5">
-                        <Mail className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
-                        <div className="min-w-0">
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                            Mail I&apos;D
-                          </div>
-                          <div className="font-medium text-slate-900 dark:text-slate-100 break-all">
+                    </Typography>
+                    <Stack spacing={1.25} sx={{ fontSize: 12 }}>
+                      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25 }}>
+                        <Mail style={iconMutedStyle} />
+                        <Box sx={{ minWidth: 0 }}>
+                          <Typography sx={detailLabelSx}>Mail I&apos;D</Typography>
+                          <Typography sx={{ ...detailValueSx, wordBreak: 'break-all' }}>
                             {rfqForm.buyerDetails.buyerInfo.mailId}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex items-start gap-2.5">
-                        <Phone className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
-                        <div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                            Phone No
-                          </div>
-                          <div className="font-medium text-slate-900 dark:text-slate-100 tabular-nums">
+                          </Typography>
+                        </Box>
+                      </Box>
+                      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25 }}>
+                        <Phone style={iconMutedStyle} />
+                        <Box>
+                          <Typography sx={detailLabelSx}>Phone No</Typography>
+                          <Typography className="tabular-nums" sx={detailValueSx}>
                             {rfqForm.buyerDetails.buyerInfo.phoneNo}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex items-start gap-2.5">
-                        <Building2 className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
-                        <div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                            Company Name
-                          </div>
-                          <div className="font-medium text-slate-900 dark:text-slate-100">
-                            {rfqForm.buyerDetails.buyerInfo.companyName}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex items-start gap-2.5">
-                        <User className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
-                        <div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                            Account Name
-                          </div>
-                          <div className="font-medium text-slate-900 dark:text-slate-100">
-                            {rfqForm.buyerDetails.buyerInfo.accountName}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex items-start gap-2.5">
-                        <User className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
-                        <div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                            Account Code
-                          </div>
-                          <div className="font-medium text-slate-900 dark:text-slate-100 tabular-nums">
+                          </Typography>
+                        </Box>
+                      </Box>
+                      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25 }}>
+                        <Building2 style={iconMutedStyle} />
+                        <Box>
+                          <Typography sx={detailLabelSx}>Company Name</Typography>
+                          <Typography sx={detailValueSx}>{rfqForm.buyerDetails.buyerInfo.companyName}</Typography>
+                        </Box>
+                      </Box>
+                      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25 }}>
+                        <User style={iconMutedStyle} />
+                        <Box>
+                          <Typography sx={detailLabelSx}>Account Name</Typography>
+                          <Typography sx={detailValueSx}>{rfqForm.buyerDetails.buyerInfo.accountName}</Typography>
+                        </Box>
+                      </Box>
+                      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25 }}>
+                        <User style={iconMutedStyle} />
+                        <Box>
+                          <Typography sx={detailLabelSx}>Account Code</Typography>
+                          <Typography className="tabular-nums" sx={detailValueSx}>
                             {rfqForm.buyerDetails.buyerInfo.accountCode}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex items-start gap-2.5">
-                        <FileText className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
-                        <div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                            Designation
-                          </div>
-                          <div className="font-medium text-slate-900 dark:text-slate-100">
-                            {rfqForm.buyerDetails.buyerInfo.designation}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex items-start gap-2.5">
-                        <MapPin className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
-                        <div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                            Address
-                          </div>
-                          <div className="font-medium text-slate-900 dark:text-slate-100">
-                            {rfqForm.buyerDetails.buyerInfo.address}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex items-start gap-2.5">
-                        <Globe className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
-                        <div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                            Country
-                          </div>
-                          <div className="font-medium text-slate-900 dark:text-slate-100">
-                            {rfqForm.buyerDetails.buyerInfo.country}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
+                          </Typography>
+                        </Box>
+                      </Box>
+                      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25 }}>
+                        <FileText style={iconMutedStyle} />
+                        <Box>
+                          <Typography sx={detailLabelSx}>Designation</Typography>
+                          <Typography sx={detailValueSx}>{rfqForm.buyerDetails.buyerInfo.designation}</Typography>
+                        </Box>
+                      </Box>
+                      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25 }}>
+                        <MapPin style={iconMutedStyle} />
+                        <Box>
+                          <Typography sx={detailLabelSx}>Address</Typography>
+                          <Typography sx={detailValueSx}>{rfqForm.buyerDetails.buyerInfo.address}</Typography>
+                        </Box>
+                      </Box>
+                      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25 }}>
+                        <Globe style={iconMutedStyle} />
+                        <Box>
+                          <Typography sx={detailLabelSx}>Country</Typography>
+                          <Typography sx={detailValueSx}>{rfqForm.buyerDetails.buyerInfo.country}</Typography>
+                        </Box>
+                      </Box>
+                    </Stack>
+                  </Box>
+                </Collapse>
+              </Paper>
 
-              {/* RFQ Details */}
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3">
-                <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                  RFQ Details
-                </div>
-                <div className="space-y-2.5 text-xs">
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                        RFQ Start Date
-                      </div>
-                      <div className="font-semibold text-slate-900 dark:text-slate-100 mt-0.5 tabular-nums">
+              <Paper elevation={0} sx={{ ...mobileCardSx, p: 2 }}>
+                <Typography sx={{ ...mobileTitleSx, fontSize: 13, mb: 1.5 }}>
+                  RFQ details
+                </Typography>
+                <Stack spacing={1.25} sx={{ fontSize: 12 }}>
+                  <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.5 }}>
+                    <Box>
+                      <Typography sx={detailLabelSx}>RFQ Start Date</Typography>
+                      <Typography className="tabular-nums" sx={{ fontWeight: 600, color: 'text.primary', mt: 0.25 }}>
                         {rfqForm.rfqStartDate}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                        RFQ End Date
-                      </div>
-                      <div className="font-semibold text-slate-900 dark:text-slate-100 mt-0.5 tabular-nums">
+                      </Typography>
+                    </Box>
+                    <Box>
+                      <Typography sx={detailLabelSx}>RFQ End Date</Typography>
+                      <Typography className="tabular-nums" sx={{ fontWeight: 600, color: 'text.primary', mt: 0.25 }}>
                         {rfqForm.rfqEndDate}
-                      </div>
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">RFQ No</div>
-                    <div className="font-semibold text-slate-900 dark:text-slate-100 mt-0.5 tabular-nums">
+                      </Typography>
+                    </Box>
+                  </Box>
+                  <Box>
+                    <Typography sx={detailLabelSx}>RFQ No</Typography>
+                    <Typography className="tabular-nums" sx={{ fontWeight: 600, color: 'text.primary', mt: 0.25 }}>
                       {selectedRecord.rfqNo}
-                    </div>
-                  </div>
-                </div>
-              </div>
+                    </Typography>
+                  </Box>
+                </Stack>
+              </Paper>
             </>
           )}
 
           {rfqTab === 'item-details' && (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                  ITEM DETAILS ({rfqForm.items.length})
-                </span>
-                <button
+            <Stack spacing={1.25}>
+              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, px: 0.25 }}>
+                <Stack direction="row" alignItems="center" spacing={0.75} sx={{ minWidth: 0 }}>
+                  <Typography sx={{ ...mobileTitleSx, fontSize: 13 }}>
+                    Item details
+                  </Typography>
+                  <Box
+                    component="span"
+                    className="tabular-nums"
+                    sx={{
+                      px: 0.75,
+                      py: 0.15,
+                      borderRadius: '6px',
+                      bgcolor: 'grey.100',
+                      border: '1px solid',
+                      borderColor: MOBILE_BORDER,
+                      fontSize: 11,
+                      fontWeight: 600,
+                      color: 'text.secondary',
+                      lineHeight: 1.4,
+                    }}
+                  >
+                    {rfqForm.items.length}
+                  </Box>
+                </Stack>
+                <Button
                   type="button"
                   onClick={() => setItemViewMode((m) => (m === 'cards' ? 'table' : 'cards'))}
-                  className="min-h-[36px] px-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[11px] font-semibold flex items-center gap-1.5"
+                  sx={mobileChipBtnSx}
                 >
                   {itemViewMode === 'cards' ? (
                     <>
-                      <Table2 className="w-3.5 h-3.5 text-slate-500" />
+                      <Table2 style={{ width: 14, height: 14, color: '#8091a7' }} />
                       Table
                     </>
                   ) : (
                     <>
-                      <LayoutList className="w-3.5 h-3.5 text-slate-500" />
+                      <LayoutList style={{ width: 14, height: 14, color: '#8091a7' }} />
                       Cards
                     </>
                   )}
-                </button>
-              </div>
+                </Button>
+              </Box>
 
               {itemViewMode === 'cards' ? (
                 rfqForm.items.map((item) => {
                   const isItemExpanded = Boolean(expandedItemIds[item.id]);
                   return (
-                    <div
+                    <Paper
                       key={item.id}
-                      className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden text-xs"
+                      elevation={0}
+                      sx={{
+                        ...mobileCardSx,
+                        overflow: 'hidden',
+                        fontSize: 12,
+                      }}
                     >
-                      <button
+                      <Box
+                        component="button"
                         type="button"
                         onClick={() =>
                           setExpandedItemIds((prev) => ({
@@ -1647,579 +2096,672 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
                           }))
                         }
                         aria-expanded={isItemExpanded}
-                        className="w-full p-4 text-left space-y-2.5"
+                        sx={{
+                          width: '100%',
+                          p: 2,
+                          textAlign: 'left',
+                          border: 0,
+                          bgcolor: 'transparent',
+                          cursor: 'pointer',
+                          color: 'inherit',
+                        }}
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                              ITEM *
-                            </div>
-                            <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
-                              {item.itemName}
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2 shrink-0">
-                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-700 dark:text-blue-400 tabular-nums">
-                              <Paperclip className="w-3.5 h-3.5" />
-                              {item.attachmentsCount}
-                            </span>
-                            <span className="min-w-[28px] min-h-[28px] flex items-center justify-center text-slate-500">
-                              {isItemExpanded ? (
-                                <ChevronUp className="w-4 h-4" />
-                              ) : (
-                                <ChevronDown className="w-4 h-4" />
-                              )}
-                            </span>
-                          </div>
-                        </div>
+                        <Stack spacing={1.25}>
+                          <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1 }}>
+                            <Box sx={{ minWidth: 0 }}>
+                              <Typography sx={detailLabelSx}>Item *</Typography>
+                              <Typography sx={{ ...mobileTitleSx, mt: 0.25 }}>
+                                {item.itemName}
+                              </Typography>
+                            </Box>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
+                              <Box
+                                component="span"
+                                className="tabular-nums"
+                                sx={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 0.5,
+                                  fontSize: 11,
+                                  fontWeight: 600,
+                                  color: 'primary.main',
+                                }}
+                              >
+                                <Paperclip style={{ width: 14, height: 14 }} />
+                                {item.attachmentsCount}
+                              </Box>
+                              <Box sx={{ minWidth: 28, minHeight: 28, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'text.secondary' }}>
+                                {isItemExpanded ? (
+                                  <ChevronUp style={{ width: 16, height: 16 }} />
+                                ) : (
+                                  <ChevronDown style={{ width: 16, height: 16 }} />
+                                )}
+                              </Box>
+                            </Box>
+                          </Box>
 
-                        <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
-                          <div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                              PROPOSED ORDER QUANTITY *
-                            </div>
-                            <div className="font-semibold text-slate-900 dark:text-slate-100 mt-0.5 tabular-nums">
-                              {item.proposedOrderQuantity}
-                            </div>
-                          </div>
-                          <div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                              DELIVERY DATE
-                            </div>
-                            <div className="font-medium mt-0.5 tabular-nums">
-                              {item.deliveryDate}
-                            </div>
-                          </div>
-                        </div>
-                      </button>
+                          <Box
+                            sx={{
+                              display: 'grid',
+                              gridTemplateColumns: '1fr 1fr',
+                              gap: 1.25,
+                              pt: 1,
+                              borderTop: 1,
+                              borderColor: MOBILE_BORDER,
+                            }}
+                          >
+                            <Box>
+                              <Typography sx={detailLabelSx}>Proposed qty *</Typography>
+                              <Typography className="tabular-nums" sx={{ fontWeight: 600, color: 'text.primary', mt: 0.25, fontSize: 12 }}>
+                                {item.proposedOrderQuantity}
+                              </Typography>
+                            </Box>
+                            <Box>
+                              <Typography sx={detailLabelSx}>Delivery date</Typography>
+                              <Typography className="tabular-nums" sx={{ fontWeight: 500, mt: 0.25, fontSize: 12, color: 'text.primary' }}>
+                                {item.deliveryDate}
+                              </Typography>
+                            </Box>
+                          </Box>
+                        </Stack>
+                      </Box>
 
-                      {isItemExpanded && (
-                        <div className="px-4 pb-4 pt-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-2.5">
-                          <div className="grid grid-cols-2 gap-2.5">
-                            <div>
-                              <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                                ITEM CODE
-                              </div>
-                              <div className="font-medium mt-0.5">{item.itemCode}</div>
-                            </div>
-                            <div>
-                              <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                                HSN
-                              </div>
-                              <div className="font-medium mt-0.5 tabular-nums">{item.hsn}</div>
-                            </div>
-                          </div>
-
-                          <div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                              LONG TEXT
-                            </div>
-                            <div className="font-medium text-slate-800 dark:text-slate-200 mt-0.5">
-                              {item.longText}
-                            </div>
-                          </div>
-
-                          <div className="grid grid-cols-2 gap-2.5">
-                            <div>
-                              <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                                STORAGE CONDITION
-                              </div>
-                              <div className="font-medium mt-0.5">
-                                {item.storageCondition || '—'}
-                              </div>
-                            </div>
-                            <div>
-                              <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                                MAKE OR MANUFACTURER
-                              </div>
-                              <div className="font-medium mt-0.5">
-                                {item.makeOrManufacturer || '—'}
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      )}
-                    </div>
+                      <Collapse in={isItemExpanded}>
+                        <Box
+                          sx={{
+                            px: 2,
+                            pb: 2,
+                            pt: 1.5,
+                            borderTop: 1,
+                            borderColor: MOBILE_BORDER,
+                            bgcolor: (t) => (t.palette.mode === 'dark' ? 'rgba(30,41,59,0.4)' : 'rgba(248,250,252,0.7)'),
+                          }}
+                        >
+                          <Stack spacing={1.25}>
+                            <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.25 }}>
+                              <Box>
+                                <Typography sx={detailLabelSx}>Item code</Typography>
+                                <Typography sx={detailValueSx}>{item.itemCode}</Typography>
+                              </Box>
+                              <Box>
+                                <Typography sx={detailLabelSx}>HSN</Typography>
+                                <Typography className="tabular-nums" sx={detailValueSx}>
+                                  {item.hsn}
+                                </Typography>
+                              </Box>
+                            </Box>
+                            <Box>
+                              <Typography sx={detailLabelSx}>Long text</Typography>
+                              <Typography sx={{ ...detailValueSx, color: 'secondary.main' }}>
+                                {item.longText}
+                              </Typography>
+                            </Box>
+                            <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.25 }}>
+                              <Box>
+                                <Typography sx={detailLabelSx}>Storage condition</Typography>
+                                <Typography sx={detailValueSx}>
+                                  {item.storageCondition || '—'}
+                                </Typography>
+                              </Box>
+                              <Box>
+                                <Typography sx={detailLabelSx}>Make / manufacturer</Typography>
+                                <Typography sx={detailValueSx}>
+                                  {item.makeOrManufacturer || '—'}
+                                </Typography>
+                              </Box>
+                            </Box>
+                          </Stack>
+                        </Box>
+                      </Collapse>
+                    </Paper>
                   );
                 })
               ) : (
-                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
-                  <div className="overflow-x-auto thin-scrollbar">
-                    <table className="w-full text-left border-collapse text-xs">
+                <Paper elevation={0} sx={{ ...mobileCardSx, overflow: 'hidden' }}>
+                  <Box className="thin-scrollbar" sx={{ overflowX: 'auto' }}>
+                    <Box
+                      component="table"
+                      sx={{
+                        width: '100%',
+                        textAlign: 'left',
+                        borderCollapse: 'collapse',
+                        fontSize: 12,
+                        '& th, & td': { py: 1.25, px: 1.5, whiteSpace: 'nowrap' },
+                        '& th': { fontWeight: 600 },
+                        '& thead tr': {
+                          borderBottom: 1,
+                          borderColor: MOBILE_BORDER,
+                          bgcolor: (t) => (t.palette.mode === 'dark' ? 'rgba(30,41,59,0.6)' : '#f8fafc'),
+                          color: 'text.secondary',
+                        },
+                        '& tbody tr': {
+                          borderBottom: 1,
+                          borderColor: MOBILE_BORDER,
+                        },
+                      }}
+                    >
                       <thead>
-                        <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400">
-                          <th className="py-2.5 px-3 font-semibold whitespace-nowrap">ITEM *</th>
-                          <th className="py-2.5 px-3 font-semibold whitespace-nowrap">ITEM CODE</th>
-                          <th className="py-2.5 px-3 font-semibold whitespace-nowrap">HSN</th>
-                          <th className="py-2.5 px-3 font-semibold whitespace-nowrap">LONG TEXT</th>
-                          <th className="py-2.5 px-3 font-semibold whitespace-nowrap">
-                            STORAGE CONDITION
-                          </th>
-                          <th className="py-2.5 px-3 font-semibold whitespace-nowrap">
-                            PROPOSED ORDER QUANTITY *
-                          </th>
-                          <th className="py-2.5 px-3 font-semibold whitespace-nowrap">
-                            MAKE OR MANUFACTURER
-                          </th>
-                          <th className="py-2.5 px-3 font-semibold whitespace-nowrap">
-                            DELIVERY DATE
-                          </th>
+                        <tr>
+                          <th>Item *</th>
+                          <th>Item code</th>
+                          <th>HSN</th>
+                          <th>Long text</th>
+                          <th>Storage</th>
+                          <th>Proposed qty *</th>
+                          <th>Make</th>
+                          <th>Delivery date</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      <tbody>
                         {rfqForm.items.map((item) => (
                           <tr key={item.id}>
-                            <td className="py-2.5 px-3 whitespace-nowrap font-medium">
-                              <span className="inline-flex items-center gap-1.5">
-                                <Paperclip className="w-3.5 h-3.5 text-blue-600" />
-                                <span className="tabular-nums text-[11px] text-blue-700 dark:text-blue-400 font-semibold">
+                            <td style={{ fontWeight: 500 }}>
+                              <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
+                                <Paperclip style={{ width: 14, height: 14, color: '#096bef' }} />
+                                <Box
+                                  component="span"
+                                  className="tabular-nums"
+                                  sx={{
+                                    fontSize: 11,
+                                    fontWeight: 600,
+                                    color: 'primary.main',
+                                  }}
+                                >
                                   {item.attachmentsCount}
-                                </span>
-                                <span>{item.itemName}</span>
-                              </span>
+                                </Box>
+                                <Box component="span">{item.itemName}</Box>
+                              </Box>
                             </td>
-                            <td className="py-2.5 px-3 whitespace-nowrap">{item.itemCode}</td>
-                            <td className="py-2.5 px-3 whitespace-nowrap tabular-nums">
-                              {item.hsn}
-                            </td>
-                            <td className="py-2.5 px-3 whitespace-nowrap">{item.longText}</td>
-                            <td className="py-2.5 px-3 whitespace-nowrap">
-                              {item.storageCondition}
-                            </td>
-                            <td className="py-2.5 px-3 whitespace-nowrap tabular-nums">
-                              {item.proposedOrderQuantity}
-                            </td>
-                            <td className="py-2.5 px-3 whitespace-nowrap">
-                              {item.makeOrManufacturer}
-                            </td>
-                            <td className="py-2.5 px-3 whitespace-nowrap tabular-nums">
-                              {item.deliveryDate}
-                            </td>
+                            <td>{item.itemCode}</td>
+                            <td className="tabular-nums">{item.hsn}</td>
+                            <td>{item.longText}</td>
+                            <td>{item.storageCondition}</td>
+                            <td className="tabular-nums">{item.proposedOrderQuantity}</td>
+                            <td>{item.makeOrManufacturer}</td>
+                            <td className="tabular-nums">{item.deliveryDate}</td>
                           </tr>
                         ))}
                       </tbody>
-                    </table>
-                  </div>
-                </div>
+                    </Box>
+                  </Box>
+                </Paper>
               )}
-            </div>
+            </Stack>
           )}
 
           {rfqTab === 'additional-info' && (
-            <div className="space-y-3">
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3.5 text-xs">
-                <div className="font-bold text-slate-900 dark:text-slate-100">ADDITIONAL INFO</div>
+            <Stack spacing={1.25}>
+              <Paper elevation={0} sx={{ ...mobileCardSx, p: 1.5, fontSize: 12 }}>
+                <Typography sx={{ ...mobileTitleSx, fontSize: 13, mb: 1.25 }}>Additional info</Typography>
+                <Stack spacing={1}>
+                  <Box>
+                    <Typography sx={detailLabelSx}>Delivery state</Typography>
+                    <Typography sx={detailValueSx}>{rfqForm.additionalInfo.deliveryState}</Typography>
+                  </Box>
+                  <Box>
+                    <Typography sx={detailLabelSx}>Destination *</Typography>
+                    <Typography sx={detailValueSx}>{rfqForm.additionalInfo.destination}</Typography>
+                  </Box>
+                  <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1 }}>
+                    <Box>
+                      <Typography sx={detailLabelSx}>Delivery address</Typography>
+                      <Typography sx={detailValueSx}>{rfqForm.additionalInfo.deliveryAddress}</Typography>
+                    </Box>
+                    <Box>
+                      <Typography sx={detailLabelSx}>Contract RFQ</Typography>
+                      <Typography sx={detailValueSx}>{rfqForm.additionalInfo.contractRfq}</Typography>
+                    </Box>
+                  </Box>
+                  <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1 }}>
+                    <Box>
+                      <Typography sx={detailLabelSx}>Incoterms 1 *</Typography>
+                      <Typography sx={detailValueSx}>{rfqForm.additionalInfo.incoterms1}</Typography>
+                    </Box>
+                    <Box>
+                      <Typography sx={detailLabelSx}>Incoterms 2 *</Typography>
+                      <Typography sx={detailValueSx}>{rfqForm.additionalInfo.incoterms2}</Typography>
+                    </Box>
+                  </Box>
+                  <Box>
+                    <Typography sx={detailLabelSx}>Payment terms</Typography>
+                    <Typography sx={detailValueSx}>{rfqForm.additionalInfo.paymentTerms}</Typography>
+                  </Box>
+                  <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1 }}>
+                    <Box>
+                      <Typography sx={detailLabelSx}>Payment terms text</Typography>
+                      <Typography sx={detailValueSx}>{rfqForm.additionalInfo.paymentTermsText}</Typography>
+                    </Box>
+                    <Box>
+                      <Typography sx={detailLabelSx}>Packing instruction</Typography>
+                      <Typography sx={detailValueSx}>{rfqForm.additionalInfo.packingInstruction}</Typography>
+                    </Box>
+                  </Box>
+                  <Box>
+                    <Typography sx={detailLabelSx}>Remark</Typography>
+                    <Typography sx={detailValueSx}>{rfqForm.additionalInfo.remark}</Typography>
+                  </Box>
 
-                <div className="space-y-3">
-                  <div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Delivery State (This field reflects the state where Material delivery is
-                      required)
-                    </div>
-                    <div className="font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
-                      {rfqForm.additionalInfo.deliveryState}
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Destination *
-                    </div>
-                    <div className="font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
-                      {rfqForm.additionalInfo.destination}
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                        Delivery Address
-                      </div>
-                      <div className="font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
-                        {rfqForm.additionalInfo.deliveryAddress}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                        Contract RFQ
-                      </div>
-                      <div className="font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
-                        {rfqForm.additionalInfo.contractRfq}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                        Incoterms 1 *
-                      </div>
-                      <div className="font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
-                        {rfqForm.additionalInfo.incoterms1}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                        Incoterms 2 *
-                      </div>
-                      <div className="font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
-                        {rfqForm.additionalInfo.incoterms2}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Payment Terms
-                    </div>
-                    <div className="font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
-                      {rfqForm.additionalInfo.paymentTerms}
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                        Payment Terms Text
-                      </div>
-                      <div className="font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
-                        {rfqForm.additionalInfo.paymentTermsText}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                        Packing Instruction
-                      </div>
-                      <div className="font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
-                        {rfqForm.additionalInfo.packingInstruction}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Remark</div>
-                    <div className="font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
-                      {rfqForm.additionalInfo.remark}
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
-                    <div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 mb-1.5">
-                        View Attachment
-                      </div>
-                      <button
+                  <Stack spacing={0.75} sx={{ ...mobileHairlineTopSx, pt: 1 }}>
+                    <Typography sx={{ ...detailLabelSx, mb: 0.25 }}>Attachments</Typography>
+                    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
+                      <Button
                         type="button"
-                        onClick={() =>
-                          onNotify(
-                            `Attachments (${rfqForm.additionalInfo.attachmentsCount})`
-                          )
-                        }
-                        className="min-h-[42px] px-4 rounded-xl bg-blue-600 text-white text-xs font-semibold inline-flex items-center gap-2 tabular-nums"
+                        className="tabular-nums"
+                        onClick={() => onNotify(`Attachments (${rfqForm.additionalInfo.attachmentsCount})`)}
+                        sx={mobileAttachBtnSx}
                       >
-                        <Eye className="w-4 h-4" />
-                        VIEW ATTACHMENT ({rfqForm.additionalInfo.attachmentsCount})
-                      </button>
-                    </div>
-
-                    <div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 mb-1.5">
-                        View Specification Attachment
-                      </div>
-                      <button
+                        <Eye style={{ width: 14, height: 14 }} />
+                        Files ({rfqForm.additionalInfo.attachmentsCount})
+                      </Button>
+                      <Button
                         type="button"
+                        className="tabular-nums"
                         onClick={() =>
                           onNotify(
                             `Specification Attachments (${rfqForm.additionalInfo.specificationAttachmentsCount})`
                           )
                         }
-                        className="min-h-[42px] px-4 rounded-xl bg-blue-600 text-white text-xs font-semibold inline-flex items-center gap-2 tabular-nums"
+                        sx={mobileAttachBtnSx}
                       >
-                        <Eye className="w-4 h-4" />
-                        VIEW ATTACHMENT ({rfqForm.additionalInfo.specificationAttachmentsCount})
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
+                        <Eye style={{ width: 14, height: 14 }} />
+                        Specs ({rfqForm.additionalInfo.specificationAttachmentsCount})
+                      </Button>
+                    </Box>
+                  </Stack>
+                </Stack>
+              </Paper>
 
-              <button
+              <Button
                 type="button"
                 onClick={() => setTermsModalRecord(selectedRecord)}
-                className="min-h-[44px] px-1 text-xs font-semibold text-[#1890ff] dark:text-blue-400 underline underline-offset-4"
+                sx={{
+                  alignSelf: 'flex-start',
+                  p: 0,
+                  minHeight: 0,
+                  minWidth: 0,
+                  fontSize: 12,
+                  fontWeight: 600,
+                  color: 'primary.main',
+                  textTransform: 'none',
+                  '&:hover': { textDecoration: 'underline', bgcolor: 'transparent' },
+                }}
               >
-                View Terms and Conditions
-              </button>
-            </div>
+                View terms and conditions
+              </Button>
+            </Stack>
           )}
-        </div>
+          </Stack>
+        </Box>
 
-        {/* RFQ Action Footer as in Image 1 */}
-        <div className="shrink-0 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-4 py-3 space-y-2.5 shadow-lg">
-          <div>
-            <button
-              type="button"
-              onClick={() => setTermsModalRecord(selectedRecord)}
-              className="text-xs font-semibold text-[#1890ff] dark:text-blue-400 hover:underline inline-flex items-center"
-            >
-              View Terms and Conditions
-            </button>
-          </div>
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => handleOpenRegret(selectedRecord)}
-              className="min-h-[36px] px-4 rounded-md bg-[#ff4d4f] hover:bg-red-600 active:scale-95 text-white text-xs font-bold uppercase tracking-wider transition-all shadow-xs"
-            >
-              REGRET
-            </button>
-            <button
-              type="button"
-              onClick={() => handleOpenQuotation(selectedRecord)}
-              className="min-h-[36px] px-4 rounded-md bg-[#1890ff] hover:bg-blue-600 active:scale-95 text-white text-xs font-bold uppercase tracking-wider transition-all shadow-xs"
-            >
-              QUOTATION
-            </button>
-          </div>
-        </div>
+        {renderRfqActionFooter(selectedRecord)}
 
-        {/* Transaction Thread Bottom Drawer */}
         {threadOpen && (
-          <div className="absolute inset-0 z-40 bg-slate-950/50 backdrop-blur-[1px] flex items-end">
-            <div
-              className={`w-full max-h-[82%] flex flex-col bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 ${
-                platform === 'android' ? 'rounded-t-[28px]' : 'rounded-t-3xl'
-              }`}
+          <Box
+            sx={{
+              ...SHELL_OVERLAY_SX,
+              bgcolor: 'rgba(2,6,23,0.5)',
+              backdropFilter: 'blur(1px)',
+            }}
+          >
+            <Paper
+              sx={{
+                width: '100%',
+                maxHeight: '82%',
+                display: 'flex',
+                flexDirection: 'column',
+                bgcolor: 'background.paper',
+                borderTop: 1,
+                borderColor: MOBILE_BORDER,
+                borderRadius: `${sheetRadius} ${sheetRadius} 0 0`,
+              }}
             >
-              <div className="pt-2.5 pb-3 px-4 border-b border-slate-100 dark:border-slate-800">
-                <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700 mx-auto mb-2.5" />
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
+              <Box sx={{ pt: 1.25, pb: 1.5, px: 2, borderBottom: 1, borderColor: MOBILE_BORDER }}>
+                <Box
+                  sx={{
+                    width: 40,
+                    height: 4,
+                    borderRadius: 999,
+                    bgcolor: (t) => (t.palette.mode === 'dark' ? '#334155' : '#cbd5e1'),
+                    mx: 'auto',
+                    mb: 1.25,
+                  }}
+                />
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                     <TransactionThreadIcon />
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                    <Typography component="h3" sx={{ fontSize: 14, fontWeight: 700, color: 'text.primary' }}>
                       Transaction Thread
-                    </h3>
-                  </div>
-                  <button
+                    </Typography>
+                  </Box>
+                  <IconButton
                     type="button"
                     onClick={() => setThreadOpen(false)}
                     aria-label="Close Transaction Thread"
-                    className="min-w-[40px] min-h-[40px] flex items-center justify-center text-slate-400"
+                    sx={{ minWidth: 40, minHeight: 40, color: 'text.disabled' }}
                   >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
+                    <X style={{ width: 16, height: 16 }} />
+                  </IconButton>
+                </Box>
+              </Box>
 
-              <div className="flex-1 overflow-y-auto p-4 space-y-4 thin-scrollbar">
-                {rfqForm.transactionThread.map((entry, idx) => (
-                  <div key={idx} className="flex items-start gap-3">
-                    <div className="w-9 h-9 rounded-full bg-emerald-600 text-white text-sm font-bold flex items-center justify-center shrink-0">
-                      {entry.initials}
-                    </div>
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex items-center gap-2 text-xs">
-                        <span className="font-semibold text-slate-900 dark:text-slate-100">
-                          {entry.actor}
-                        </span>
-                        <span className="text-slate-500 dark:text-slate-400">· {entry.role}</span>
-                      </div>
-                      <div className="text-xs font-semibold text-blue-600 dark:text-blue-400">
-                        {entry.eventTag}
-                      </div>
-                      <div className="text-xs text-slate-700 dark:text-slate-200 break-all tabular-nums">
-                        {entry.referenceText}
-                      </div>
-                      <div className="flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
-                        <Clock className="w-3 h-3" />
-                        {entry.timestamp}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
+              <Box className="thin-scrollbar" sx={{ flex: 1, overflowY: 'auto', p: 2 }}>
+                <Stack spacing={2}>
+                  {rfqForm.transactionThread.map((entry, idx) => (
+                    <Box key={idx} sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5 }}>
+                      <Box
+                        sx={{
+                          width: 36,
+                          height: 36,
+                          borderRadius: '9999px',
+                          bgcolor: '#059669',
+                          color: '#fff',
+                          fontSize: 14,
+                          fontWeight: 700,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {entry.initials}
+                      </Box>
+                      <Stack spacing={0.5} sx={{ minWidth: 0, flex: 1 }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: 12 }}>
+                          <Typography component="span" sx={{ fontWeight: 600, color: 'text.primary', fontSize: 12 }}>
+                            {entry.actor}
+                          </Typography>
+                          <Typography component="span" sx={{ color: 'text.secondary', fontSize: 12 }}>
+                            · {entry.role}
+                          </Typography>
+                        </Box>
+                        <Typography
+                          sx={{
+                            fontSize: 12,
+                            fontWeight: 600,
+                            color: (t) => (t.palette.mode === 'dark' ? '#60a5fa' : '#2563eb'),
+                          }}
+                        >
+                          {entry.eventTag}
+                        </Typography>
+                        <Typography
+                          className="tabular-nums"
+                          sx={{ fontSize: 12, color: (t) => (t.palette.mode === 'dark' ? '#e2e8f0' : '#334155'), wordBreak: 'break-all' }}
+                        >
+                          {entry.referenceText}
+                        </Typography>
+                        <Box
+                          className="tabular-nums"
+                          sx={{ display: 'flex', alignItems: 'center', gap: 0.5, fontSize: 11, color: 'text.secondary' }}
+                        >
+                          <Clock style={{ width: 12, height: 12 }} />
+                          {entry.timestamp}
+                        </Box>
+                      </Stack>
+                    </Box>
+                  ))}
+                </Stack>
+              </Box>
+            </Paper>
+          </Box>
         )}
 
-        {/* Action Modals */}
         {renderActionModals()}
-      </div>
+      </Box>
     );
   }
 
+  const chipBtnSx = mobileChipBtnSx;
+
   return (
-    <div className="relative flex-1 flex flex-col min-h-0">
-      {/* Sticky Search & Action Controls */}
-      <div className="shrink-0 px-4 pt-3 pb-2.5 space-y-2.5 bg-slate-50 dark:bg-slate-950 border-b border-slate-200/80 dark:border-slate-800/80">
-        <div className="relative flex items-center gap-2">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={filters.search}
-              onChange={(e) => setFilters((p) => ({ ...p, search: e.target.value }))}
-              placeholder="Search..."
-              className="w-full h-11 pl-9 pr-16 rounded-xl text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600/30"
-            />
-            {filters.search && (
-              <button
+    <Box sx={{ position: 'relative', flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, bgcolor: 'background.default' }}>
+      <Box sx={mobileToolbarSx}>
+        <Stack spacing={1.25}>
+          <Box sx={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Box sx={{ position: 'relative', flex: 1 }}>
+              <Search
+                style={{
+                  width: 16,
+                  height: 16,
+                  color: '#94a3b8',
+                  position: 'absolute',
+                  left: 12,
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  zIndex: 1,
+                }}
+              />
+              <TextField
+                fullWidth
+                size="small"
+                value={filters.search}
+                onChange={(e) => setFilters((p) => ({ ...p, search: e.target.value }))}
+                placeholder="Search..."
+                sx={{
+                  '& .MuiOutlinedInput-root': {
+                    height: 40,
+                    borderRadius: '8px',
+                    bgcolor: 'background.paper',
+                    fontSize: 13,
+                    pl: 4,
+                    pr: 8,
+                    '& fieldset': { borderColor: 'grey.200' },
+                    '&:hover fieldset': { borderColor: 'grey.300' },
+                    '&.Mui-focused fieldset': { borderColor: 'primary.main' },
+                  },
+                }}
+              />
+              {filters.search && (
+                <IconButton
+                  type="button"
+                  onClick={() => setFilters((p) => ({ ...p, search: '' }))}
+                  aria-label="Clear search"
+                  sx={{
+                    position: 'absolute',
+                    right: 36,
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    minWidth: 32,
+                    minHeight: 32,
+                    color: 'text.disabled',
+                  }}
+                >
+                  <X style={{ width: 14, height: 14 }} />
+                </IconButton>
+              )}
+              <IconButton
                 type="button"
-                onClick={() => setFilters((p) => ({ ...p, search: '' }))}
-                aria-label="Clear search"
-                className="absolute right-9 top-1/2 -translate-y-1/2 min-w-[32px] min-h-[32px] flex items-center justify-center text-slate-400"
+                onClick={() => {
+                  setDraftItemNameCode(filters.itemNameCode);
+                  setSearchPopoverOpen((v) => !v);
+                }}
+                aria-label="Item Name/Code advanced search"
+                sx={{
+                  position: 'absolute',
+                  right: 4,
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  minWidth: 36,
+                  minHeight: 36,
+                  borderRadius: '8px',
+                  color: filters.itemNameCode
+                    ? (t) => (t.palette.mode === 'dark' ? '#60a5fa' : '#1d4ed8')
+                    : 'text.secondary',
+                  bgcolor: filters.itemNameCode
+                    ? (t) => (t.palette.mode === 'dark' ? 'rgba(23,37,84,0.6)' : '#eff6ff')
+                    : 'transparent',
+                }}
               >
-                <X className="w-3.5 h-3.5" />
-              </button>
+                <ListFilter style={{ width: 16, height: 16 }} />
+              </IconButton>
+            </Box>
+
+            <IconButton
+              type="button"
+              onClick={handleRefresh}
+              aria-label="Refresh register"
+              sx={{
+                width: 40,
+                height: 40,
+                borderRadius: '8px',
+                bgcolor: 'background.paper',
+                border: '1px solid',
+                borderColor: borderSubtle,
+              }}
+            >
+              <RefreshCw
+                style={{ width: 16, height: 16 }}
+                className={refreshing || isSyncingLive ? 'animate-spin' : undefined}
+              />
+            </IconButton>
+
+            {searchPopoverOpen && (
+              <Paper
+                elevation={6}
+                sx={{
+                  position: 'absolute',
+                  top: 48,
+                  left: 0,
+                  right: 48,
+                  zIndex: 30,
+                  bgcolor: 'background.paper',
+                  border: 1,
+                  borderColor: (t) => (t.palette.mode === 'dark' ? '#334155' : '#e2e8f0'),
+                  borderRadius: '16px',
+                  p: 1.75,
+                }}
+              >
+                <Stack spacing={1.5}>
+                  <Box>
+                    <Typography sx={{ fontSize: 12, fontWeight: 600, color: (t) => (t.palette.mode === 'dark' ? '#cbd5e1' : '#475569'), mb: 0.5 }}>
+                      Item Name/Code
+                    </Typography>
+                    <TextField
+                      fullWidth
+                      size="small"
+                      value={draftItemNameCode}
+                      onChange={(e) => setDraftItemNameCode(e.target.value)}
+                      placeholder="Item Name/Code"
+                      sx={{
+                        '& .MuiOutlinedInput-root': {
+                          height: 44,
+                          borderRadius: '12px',
+                          bgcolor: (t) => (t.palette.mode === 'dark' ? '#1e293b' : '#f8fafc'),
+                          fontSize: 14,
+                        },
+                      }}
+                    />
+                  </Box>
+                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 1 }}>
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        setDraftItemNameCode('');
+                        setFilters((p) => ({ ...p, itemNameCode: '' }));
+                        setSearchPopoverOpen(false);
+                      }}
+                      variant="outlined"
+                      sx={{
+                        minHeight: 38,
+                        px: 2,
+                        borderRadius: '8px',
+                        borderColor: (t) => (t.palette.mode === 'dark' ? '#334155' : '#e2e8f0'),
+                        fontSize: 12,
+                        fontWeight: 600,
+                        color: (t) => (t.palette.mode === 'dark' ? '#60a5fa' : '#1d4ed8'),
+                      }}
+                    >
+                      RESET
+                    </Button>
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        setFilters((p) => ({ ...p, itemNameCode: draftItemNameCode }));
+                        setSearchPopoverOpen(false);
+                      }}
+                      variant="contained"
+                      sx={{ ...mobilePrimaryBtnSx, minHeight: 38, px: 2, borderRadius: '8px' }}
+                    >
+                      APPLY
+                    </Button>
+                  </Box>
+                </Stack>
+              </Paper>
             )}
-            <button
+          </Box>
+
+          <HorizontalStrip>
+            <Button
               type="button"
               onClick={() => {
-                setDraftItemNameCode(filters.itemNameCode);
-                setSearchPopoverOpen((v) => !v);
+                setDraftFilters(filters);
+                setActiveSheet('filters');
               }}
-              aria-label="Item Name/Code advanced search"
-              className={`absolute right-1 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] rounded-lg flex items-center justify-center transition-colors ${
-                filters.itemNameCode
-                  ? 'text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60'
-                  : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
-              }`}
+              sx={{
+                ...chipBtnSx,
+                fontWeight: 600,
+                ...(activeFilterCount > 0
+                  ? { bgcolor: 'primary.main', color: '#fff', borderColor: 'primary.main' }
+                  : {}),
+              }}
             >
-              <ListFilter className="w-4 h-4" />
-            </button>
-          </div>
+              <SlidersHorizontal style={{ width: 14, height: 14, color: 'currentColor' }} />
+              Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+            </Button>
 
-          <button
-            type="button"
-            onClick={handleRefresh}
-            aria-label="Refresh register"
-            className="min-w-[44px] min-h-[44px] rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-center"
-          >
-            <RefreshCw
-              className={`w-4 h-4 ${refreshing || isSyncingLive ? 'animate-spin' : ''}`}
-            />
-          </button>
+            <Button type="button" onClick={() => setActiveSheet('date')} sx={chipBtnSx}>
+              <Calendar style={{ width: 14, height: 14, color: '#8091a7' }} />
+              {filters.dateRange === 'DD/MM/YYYY - DD/MM/YYYY' ? 'Date Range' : filters.dateRange}
+            </Button>
 
-          {/* Item Name/Code Inline Popover */}
-          {searchPopoverOpen && (
-            <div className="absolute top-12 left-0 right-12 z-30 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl p-3.5 shadow-xl space-y-3">
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                  Item Name/Code
-                </label>
-                <input
-                  type="text"
-                  value={draftItemNameCode}
-                  onChange={(e) => setDraftItemNameCode(e.target.value)}
-                  placeholder="Item Name/Code"
-                  className="w-full h-11 px-3 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-600/30"
-                />
-              </div>
-              <div className="flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDraftItemNameCode('');
-                    setFilters((p) => ({ ...p, itemNameCode: '' }));
-                    setSearchPopoverOpen(false);
-                  }}
-                  className="min-h-[38px] px-4 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-blue-700 dark:text-blue-400"
-                >
-                  RESET
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFilters((p) => ({ ...p, itemNameCode: draftItemNameCode }));
-                    setSearchPopoverOpen(false);
-                  }}
-                  className="min-h-[38px] px-4 rounded-lg bg-blue-600 text-white text-xs font-semibold"
-                >
-                  APPLY
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
+            <Button type="button" onClick={() => setActiveSheet('sort')} sx={chipBtnSx}>
+              <ArrowUpDown style={{ width: 14, height: 14, color: '#8091a7' }} />
+              Sort
+            </Button>
 
-        {/* Horizontal Quick Action Strip */}
-        <HorizontalStrip>
-          <button
-            type="button"
-            onClick={() => {
-              setDraftFilters(filters);
-              setActiveSheet('filters');
+            <Button type="button" onClick={() => setActiveSheet('columns')} sx={chipBtnSx}>
+              <Columns3 style={{ width: 14, height: 14, color: '#8091a7' }} />
+              Columns
+            </Button>
+
+            <Button type="button" onClick={() => setActiveSheet('export')} sx={chipBtnSx}>
+              <Download style={{ width: 14, height: 14, color: '#8091a7' }} />
+              Export
+            </Button>
+          </HorizontalStrip>
+
+          <Box
+            className="tabular-nums"
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              fontSize: 11,
+              lineHeight: 1.4,
+              color: 'text.secondary',
+              px: 0.25,
             }}
-            className={`min-h-[40px] px-3 rounded-xl border text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-              activeFilterCount > 0
-                ? 'bg-blue-700 text-white border-blue-700'
-                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
-            }`}
           >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
-            Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
-          </button>
+            {refreshPhase === 'syncing' || isSyncingLive ? (
+              <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>
+                <Box component="span" className="skeleton-shimmer" sx={{ display: 'inline-block', width: 64, height: 12, borderRadius: '4px' }} />
+                <Box component="span">Loading RFQs...</Box>
+              </Box>
+            ) : (
+              <Box component="span">
+                {filteredRecords.length === 0
+                  ? '0–0 of 0'
+                  : `1–${Math.min(filteredRecords.length, rowsPerPage)} of ${filteredRecords.length}`}
+                {selectedIds.length > 0 ? ` · ${selectedIds.length} selected` : ''}
+              </Box>
+            )}
+            <Box component="span">
+              {lastUpdatedLabel ? `${lastUpdatedLabel} · ` : ''}Rows per page: {rowsPerPage}
+            </Box>
+          </Box>
+        </Stack>
+      </Box>
 
-          <button
-            type="button"
-            onClick={() => setActiveSheet('date')}
-            className="min-h-[40px] px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0"
-          >
-            <Calendar className="w-3.5 h-3.5 text-slate-500" />
-            {filters.dateRange === 'DD/MM/YYYY - DD/MM/YYYY' ? 'Date Range' : filters.dateRange}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveSheet('sort')}
-            className="min-h-[40px] px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0"
-          >
-            <ArrowUpDown className="w-3.5 h-3.5 text-slate-500" />
-            Sort
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveSheet('columns')}
-            className="min-h-[40px] px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0"
-          >
-            <Columns3 className="w-3.5 h-3.5 text-slate-500" />
-            Columns
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveSheet('export')}
-            className="min-h-[40px] px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0"
-          >
-            <Download className="w-3.5 h-3.5 text-slate-500" />
-            Export
-          </button>
-        </HorizontalStrip>
-
-        {/* Summary & Pagination Count Strip */}
-        <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 px-0.5 tabular-nums">
-          {refreshPhase === 'syncing' || isSyncingLive ? (
-            <span className="inline-flex items-center gap-2">
-              <span className="inline-block w-16 h-3 rounded skeleton-shimmer" />
-              <span>Loading RFQs...</span>
-            </span>
-          ) : (
-            <span>
-              {filteredRecords.length === 0
-                ? '0–0 of 0'
-                : `1–${Math.min(filteredRecords.length, rowsPerPage)} of ${filteredRecords.length}`}
-              {selectedIds.length > 0 ? ` · ${selectedIds.length} selected` : ''}
-            </span>
-          )}
-          <span>
-            {lastUpdatedLabel ? `${lastUpdatedLabel} · ` : ''}Rows per page: {rowsPerPage}
-          </span>
-        </div>
-      </div>
-
-      {/* Main List with Pull-to-Refresh Gesture & Animation */}
-      <div
+      <Box
         ref={listScrollRef}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
@@ -2233,120 +2775,188 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
             suppressNextClickRef.current = false;
           }
         }}
-        className="flex-1 overflow-y-auto overscroll-y-contain px-4 pt-3 pb-28 space-y-2.5 thin-scrollbar select-none"
+        className="thin-scrollbar"
+        sx={{
+          flex: 1,
+          overflowY: 'auto',
+          overscrollBehaviorY: 'contain',
+          px: 2,
+          pt: 1.5,
+          pb: 14,
+          userSelect: 'none',
+        }}
       >
-        {/* Pull-to-Refresh Animated Indicator */}
+        <Stack spacing={1.25}>
         {(() => {
           const isSyncingNow = refreshPhase === 'syncing' || isSyncingLive;
           const isUpdatedNow = refreshPhase === 'updated' && !isSyncingNow;
           const isArmed = pullDistance >= PULL_THRESHOLD;
-          const indicatorHeight = isSyncingNow
-            ? 54
-            : isUpdatedNow
-            ? 44
-            : pullDistance;
+          const indicatorHeight = isSyncingNow ? 54 : isUpdatedNow ? 44 : pullDistance;
           const progressRatio = Math.min(1, pullDistance / PULL_THRESHOLD);
 
           return (
-            <div
+            <Box
               aria-live="polite"
-              style={{ height: `${indicatorHeight}px` }}
-              className={`overflow-hidden flex items-center justify-center ${
-                isDraggingPull ? '' : 'transition-all duration-200 ease-out'
-              }`}
+              sx={{
+                height: `${indicatorHeight}px`,
+                overflow: 'hidden',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                transition: isDraggingPull ? 'none' : 'all 0.2s ease-out',
+              }}
             >
-              <div
-                style={{
+              <Box
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 1,
+                  fontSize: 12,
+                  fontWeight: 600,
                   opacity: isSyncingNow || isUpdatedNow ? 1 : Math.min(1, progressRatio * 1.15),
                   transform:
                     isSyncingNow || isUpdatedNow
                       ? 'translateY(0) scale(1)'
                       : `translateY(${Math.round((1 - progressRatio) * -8)}px) scale(${0.92 + progressRatio * 0.08})`,
-                }}
-                className={`flex items-center gap-2 text-xs font-semibold ${
-                  isDraggingPull ? '' : 'transition-all duration-200 ease-out'
-                } ${
-                  isUpdatedNow
-                    ? 'text-emerald-700 dark:text-emerald-400'
+                  transition: isDraggingPull ? 'none' : 'all 0.2s ease-out',
+                  color: isUpdatedNow
+                    ? (t) => (t.palette.mode === 'dark' ? '#34d399' : '#047857')
                     : isSyncingNow || isArmed
-                    ? 'text-blue-700 dark:text-blue-400'
-                    : 'text-slate-500 dark:text-slate-400'
-                }`}
+                      ? (t) => (t.palette.mode === 'dark' ? '#60a5fa' : '#1d4ed8')
+                      : 'text.secondary',
+                }}
               >
-                <span
-                  className={`w-7 h-7 rounded-full border flex items-center justify-center shadow-xs ${
-                    isUpdatedNow
-                      ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-800'
+                <Box
+                  component="span"
+                  sx={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: '9999px',
+                    border: 1,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    boxShadow: 1,
+                    ...(isUpdatedNow
+                      ? {
+                          bgcolor: (t) => (t.palette.mode === 'dark' ? 'rgba(6,78,59,0.6)' : '#ecfdf5'),
+                          borderColor: (t) => (t.palette.mode === 'dark' ? '#065f46' : '#a7f3d0'),
+                        }
                       : isSyncingNow || isArmed
-                      ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-200 dark:border-blue-800'
-                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700'
-                  }`}
+                        ? {
+                            bgcolor: (t) => (t.palette.mode === 'dark' ? 'rgba(23,37,84,0.6)' : '#eff6ff'),
+                            borderColor: (t) => (t.palette.mode === 'dark' ? '#1e3a8a' : '#bfdbfe'),
+                          }
+                        : {
+                            bgcolor: 'background.paper',
+                            borderColor: (t) => (t.palette.mode === 'dark' ? '#334155' : '#e2e8f0'),
+                          }),
+                  }}
                 >
                   {isUpdatedNow ? (
-                    <Check className="w-3.5 h-3.5" />
+                    <Check style={{ width: 14, height: 14 }} />
                   ) : isSyncingNow ? (
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    <RefreshCw style={{ width: 14, height: 14 }} className="animate-spin" />
                   ) : (
                     <ArrowDown
-                      style={{ transform: `rotate(${isArmed ? 180 : Math.round(progressRatio * 140)}deg)` }}
-                      className="w-3.5 h-3.5 transition-transform duration-150"
+                      style={{
+                        width: 14,
+                        height: 14,
+                        transform: `rotate(${isArmed ? 180 : Math.round(progressRatio * 140)}deg)`,
+                        transition: 'transform 0.15s',
+                      }}
                     />
                   )}
-                </span>
-                <span>
+                </Box>
+                <Box component="span">
                   {isUpdatedNow
                     ? `Register synced (${filteredRecords.length} RFQs)`
                     : isSyncingNow
-                    ? 'Syncing Transaction Register...'
-                    : isArmed
-                    ? 'Release to refresh'
-                    : 'Pull down to refresh'}
-                </span>
-              </div>
-            </div>
+                      ? 'Syncing Transaction Register...'
+                      : isArmed
+                        ? 'Release to refresh'
+                        : 'Pull down to refresh'}
+                </Box>
+              </Box>
+            </Box>
           );
         })()}
 
-        <div
-          className={`space-y-2.5 transition-opacity duration-200 ${
-            contentPulse ? 'opacity-100 ring-1 ring-blue-500/20 rounded-2xl' : 'opacity-100'
-          }`}
+        <Box
+          sx={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 1.25,
+            transition: 'opacity 0.2s',
+            opacity: 1,
+            ...(contentPulse
+              ? {
+                  outline: '1px solid rgba(59,130,246,0.2)',
+                  borderRadius: '16px',
+                }
+              : {}),
+          }}
         >
         {refreshPhase === 'syncing' || isSyncingLive ? (
           <TransactionRegisterSkeleton count={5} />
         ) : filteredRecords.length === 0 ? (
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 text-center space-y-3 my-4">
-            <div className="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-slate-800 mx-auto flex items-center justify-center text-slate-500">
-              <FileText className="w-5 h-5" />
-            </div>
-            <div className="space-y-1">
-              <div className="text-sm font-semibold">No data available</div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                {datasetMode === 'captured'
-                  ? 'Empty register filter state.'
-                  : 'No RFQs match your active search or column filter criteria.'}
-              </p>
-            </div>
-            <div className="flex flex-col gap-2 pt-1">
+          <Paper
+            variant="outlined"
+            sx={{
+              bgcolor: 'background.paper',
+              borderColor: MOBILE_BORDER,
+              borderRadius: '16px',
+              p: 3,
+              textAlign: 'center',
+              my: 2,
+            }}
+          >
+            <Stack spacing={1.5} alignItems="center">
+              <Box
+                sx={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: '16px',
+                  bgcolor: (t) => (t.palette.mode === 'dark' ? '#1e293b' : '#f1f5f9'),
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: 'text.secondary',
+                }}
+              >
+                <FileText style={{ width: 20, height: 20 }} />
+              </Box>
+              <Box>
+                <Typography sx={{ fontSize: 14, fontWeight: 600 }}>No data available</Typography>
+                <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.625, mt: 0.5 }}>
+                  {datasetMode === 'captured'
+                    ? 'Empty register filter state.'
+                    : 'No RFQs match your active search or column filter criteria.'}
+                </Typography>
+              </Box>
               {datasetMode === 'captured' ? (
-                <button
+                <Button
                   type="button"
+                  fullWidth
                   onClick={onSwitchToPreview}
-                  className="min-h-[44px] w-full rounded-xl bg-blue-700 text-white text-xs font-semibold"
+                  variant="contained"
+                  sx={{ ...mobilePrimaryBtnSx, minHeight: 44, borderRadius: '12px' }}
                 >
                   Load Captured Register Rows
-                </button>
+                </Button>
               ) : (
-                <button
+                <Button
                   type="button"
+                  fullWidth
                   onClick={() => setFilters(DEFAULT_FILTERS)}
-                  className="min-h-[44px] w-full rounded-xl bg-blue-700 text-white text-xs font-semibold"
+                  variant="contained"
+                  sx={{ ...mobilePrimaryBtnSx, minHeight: 44, borderRadius: '12px' }}
                 >
                   Clear All Filters
-                </button>
+                </Button>
               )}
-            </div>
-          </div>
+            </Stack>
+          </Paper>
         ) : (
           filteredRecords.slice(0, rowsPerPage).map((rec) => {
             const isSelected = selectedIds.includes(rec.id);
@@ -2364,61 +2974,99 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
               visibleColumns.includes('lastAction') || visibleColumns.includes('quotationRefNo');
 
             return (
-              <div
+              <Paper
                 key={rec.id}
-                className={`bg-white dark:bg-slate-900 border rounded-2xl p-3.5 transition-colors ${
-                  actionRecord?.id === rec.id ? 'relative z-20' : ''
-                } ${
-                  isSelected
-                    ? 'border-blue-600 dark:border-blue-500'
-                    : 'border-slate-200 dark:border-slate-800'
-                }`}
+                elevation={0}
+                sx={{
+                  bgcolor: 'background.paper',
+                  borderRadius: '16px',
+                  p: 1.5,
+                  border: '1px solid',
+                  borderColor: isSelected ? 'primary.main' : borderSubtle,
+                  boxShadow: 'none',
+                  position: actionRecord?.id === rec.id ? 'relative' : undefined,
+                  zIndex: actionRecord?.id === rec.id ? 20 : undefined,
+                }}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-start gap-2 min-w-0">
-                    <button
+                <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, minWidth: 0 }}>
+                    <IconButton
                       type="button"
                       onClick={() =>
                         setSelectedIds((prev) =>
-                          prev.includes(rec.id)
-                            ? prev.filter((id) => id !== rec.id)
-                            : [...prev, rec.id]
+                          prev.includes(rec.id) ? prev.filter((id) => id !== rec.id) : [...prev, rec.id]
                         )
                       }
                       aria-label={`Select ${rec.rfqNo}`}
-                      className="min-w-[32px] min-h-[32px] -ml-1 -mt-0.5 flex items-center justify-center shrink-0"
+                      sx={{ minWidth: 32, minHeight: 32, ml: -0.5, mt: -0.25, flexShrink: 0 }}
                     >
-                      <span
-                        className={`w-4 h-4 rounded border flex items-center justify-center ${
-                          isSelected
-                            ? 'bg-blue-700 border-blue-700 text-white'
-                            : 'border-slate-300 dark:border-slate-600'
-                        }`}
+                      <Box
+                        component="span"
+                        sx={{
+                          width: 16,
+                          height: 16,
+                          borderRadius: '4px',
+                          border: 1,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          ...(isSelected
+                            ? { bgcolor: 'primary.main', borderColor: 'primary.main', color: '#fff' }
+                            : { borderColor: borderSubtle }),
+                        }}
                       >
-                        {isSelected && <Check className="w-3 h-3" />}
-                      </span>
-                    </button>
+                        {isSelected && <Check style={{ width: 12, height: 12 }} />}
+                      </Box>
+                    </IconButton>
 
                     {showRfqNo && (
-                      <button
+                      <Button
                         type="button"
                         onClick={() => openRecordDetail(rec)}
-                        className="text-left min-w-0"
+                        sx={{
+                          display: 'block',
+                          textAlign: 'left',
+                          minWidth: 0,
+                          p: 0,
+                          textTransform: 'none',
+                          color: 'inherit',
+                          '&:hover': { bgcolor: 'transparent' },
+                        }}
                       >
-                        <div className="text-[13px] font-bold text-slate-900 dark:text-slate-100 underline decoration-slate-300 dark:decoration-slate-700 underline-offset-2 tabular-nums break-all">
+                        <Typography
+                          className="tabular-nums"
+                          sx={{
+                            fontSize: 14,
+                            fontWeight: 600,
+                            lineHeight: 1.3,
+                            color: 'secondary.main',
+                            wordBreak: 'break-all',
+                          }}
+                        >
                           {rec.rfqNo}
-                        </div>
-                      </button>
+                        </Typography>
+                      </Button>
                     )}
-                  </div>
+                  </Box>
 
-                  <div className="relative flex items-center gap-0.5 shrink-0" data-tr-action-dropdown>
+                  <Box
+                    sx={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}
+                    data-tr-action-dropdown
+                  >
                     {showStatus && (
-                      <span className={`text-[11px] font-bold ${statusTone(rec.transactionStatus)}`}>
+                      <Typography
+                        component="span"
+                        sx={{
+                          fontSize: 11,
+                          fontWeight: 600,
+                          letterSpacing: '0.02em',
+                          ...statusToneSx(rec.transactionStatus),
+                        }}
+                      >
                         {rec.transactionStatus}
-                      </span>
+                      </Typography>
                     )}
-                    <button
+                    <IconButton
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
@@ -2426,34 +3074,66 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
                       }}
                       aria-label={`More actions for ${rec.rfqNo}`}
                       aria-expanded={actionRecord?.id === rec.id}
-                      className="min-w-[38px] min-h-[38px] -mr-2 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                      sx={{
+                        minWidth: 32,
+                        minHeight: 32,
+                        mr: -0.75,
+                        borderRadius: '8px',
+                        color: 'text.secondary',
+                        '&:hover': { color: 'text.primary', bgcolor: 'grey.50' },
+                      }}
                     >
-                      <MoreVertical className="w-4 h-4" />
-                    </button>
+                      <MoreVertical style={{ width: 16, height: 16 }} />
+                    </IconButton>
 
                     {actionRecord?.id === rec.id && (
-                      <div
+                      <Paper
+                        className="animate-fade-in"
+                        elevation={0}
                         onClick={(e) => e.stopPropagation()}
-                        className="absolute right-0 top-full mt-1 z-30 min-w-[184px] rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl p-1.5 animate-fade-in"
+                        sx={{
+                          position: 'absolute',
+                          right: 0,
+                          top: '100%',
+                          mt: 0.5,
+                          zIndex: 30,
+                          minWidth: 184,
+                          borderRadius: '8px',
+                          bgcolor: 'background.paper',
+                          border: '1px solid',
+                          borderColor: borderSubtle,
+                          boxShadow: '0px 1px 4px rgba(0,0,0,0.08)',
+                          p: 0.75,
+                        }}
                       >
-                        <button
+                        <Button
                           type="button"
                           onClick={() => {
                             onNotify(`Opened Vendx Connect for ${rec.rfqNo}`);
                             setActionRecord(null);
                           }}
-                          className="w-full min-h-[44px] px-2.5 rounded-lg text-left text-xs font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 transition-colors"
+                          fullWidth
+                          sx={{
+                            minHeight: 44,
+                            px: 1.25,
+                            borderRadius: '8px',
+                            justifyContent: 'flex-start',
+                            fontSize: 12,
+                            fontWeight: 600,
+                            color: 'text.primary',
+                            gap: 1.25,
+                            textTransform: 'none',
+                          }}
                         >
                           <VendxConnectIcon />
-                          <span>Vendx Connect</span>
-                        </button>
-                      </div>
+                          <Box component="span">Vendx Connect</Box>
+                        </Button>
+                      </Paper>
                     )}
-                  </div>
-                </div>
+                  </Box>
+                </Box>
 
-                {/* Essential Main Card Summary: Destination + Dates + Last Action + Grounded API Meta */}
-                <div
+                <Box
                   role="button"
                   tabIndex={0}
                   onClick={() => openRecordDetail(rec)}
@@ -2463,344 +3143,452 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
                       openRecordDetail(rec);
                     }
                   }}
-                  className="w-full text-left mt-2 pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1.5 cursor-pointer"
+                  sx={{
+                    width: '100%',
+                    textAlign: 'left',
+                    mt: 1,
+                    pt: 1,
+                    borderTop: '1px solid',
+                    borderColor: borderSubtle,
+                    cursor: 'pointer',
+                  }}
                 >
-                  {showDestination && (
-                    <div className="flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-200">
-                      <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span className="truncate font-medium">
-                        {rec.destinations && rec.destinations.length > 1
-                          ? `${rec.destinations[0]} (+${rec.destinations.length - 1})`
-                          : rec.destinationName}
-                      </span>
-                    </div>
-                  )}
+                  <Stack spacing={0.5}>
+                    {showDestination && (
+                      <Box
+                        sx={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 0.75,
+                          fontSize: 12,
+                          color: 'text.primary',
+                        }}
+                      >
+                        <MapPin style={{ width: 14, height: 14, color: '#8091a7', flexShrink: 0 }} />
+                        <Typography
+                          component="span"
+                          sx={{
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                            fontWeight: 400,
+                            fontSize: 12,
+                            lineHeight: 1.4,
+                            color: 'text.primary',
+                          }}
+                        >
+                          {rec.destinations && rec.destinations.length > 1
+                            ? `${rec.destinations[0]} (+${rec.destinations.length - 1})`
+                            : rec.destinationName}
+                        </Typography>
+                      </Box>
+                    )}
 
-                  {(showItemize || showCategory || showVariantFlags) && (
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                      {[
-                        showItemize ? 'IV' : null,
-                        showCategory
-                          ? `${rec.categoryName}${rec.categoryCode ? ` (${rec.categoryCode})` : ''}`
-                          : null,
-                        ...(showVariantFlags ? (rec.rfqVariantFlags ?? []) : []),
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </div>
-                  )}
-
-                  <div className="flex items-center justify-between gap-2 text-[11px] tabular-nums">
-                    {(showRfqDate || showValidityDate) && (
-                      <span className="flex items-center gap-1 text-slate-500 dark:text-slate-400">
-                        <Clock className="w-3 h-3 shrink-0" />
-                        {[showRfqDate ? rec.rfqDate : null, showValidityDate ? rec.validityDate : null]
+                    {(showItemize || showCategory || showVariantFlags) && (
+                      <Typography
+                        sx={{
+                          fontSize: 11,
+                          lineHeight: 1.4,
+                          color: 'text.secondary',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {[
+                          showItemize ? 'IV' : null,
+                          showCategory
+                            ? `${rec.categoryName}${rec.categoryCode ? ` (${rec.categoryCode})` : ''}`
+                            : null,
+                          ...(showVariantFlags ? (rec.rfqVariantFlags ?? []) : []),
+                        ]
                           .filter(Boolean)
                           .join(' · ')}
-                      </span>
+                      </Typography>
                     )}
-                    {showAction && (
-                      <span className="flex items-center gap-1.5 shrink-0 ml-auto">
-                        {rec.quotationRefNo === 'Submit Quote' ? (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleOpenQuotation(rec);
-                            }}
-                            className="px-2.5 py-1 rounded-md bg-blue-50 dark:bg-blue-950/70 hover:bg-blue-100 dark:hover:bg-blue-900/70 text-[#1890ff] dark:text-blue-400 font-semibold text-[11px] border border-blue-200/80 dark:border-blue-800 active:scale-95 transition-all"
-                          >
-                            Submit Quote
-                          </button>
-                        ) : (
-                          <>
-                            <span className={`font-semibold ${lastActionTone(rec.lastAction)}`}>
-                              {rec.lastAction}
-                            </span>
-                            <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-                          </>
-                        )}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
+
+                    <Box
+                      className="tabular-nums"
+                      sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 1,
+                        fontSize: 11,
+                        lineHeight: 1.4,
+                        pt: 0.25,
+                      }}
+                    >
+                      {(showRfqDate || showValidityDate) && (
+                        <Box
+                          component="span"
+                          sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: 'text.secondary' }}
+                        >
+                          <Clock style={{ width: 12, height: 12, flexShrink: 0, color: '#8091a7' }} />
+                          {[showRfqDate ? rec.rfqDate : null, showValidityDate ? rec.validityDate : null]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </Box>
+                      )}
+                      {showAction && (
+                        <Box
+                          component="span"
+                          sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0, ml: 'auto' }}
+                        >
+                          {rec.quotationRefNo === 'Submit Quote' ? (
+                            <Button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleOpenQuotation(rec);
+                              }}
+                              sx={{
+                                px: 1,
+                                py: 0.375,
+                                minWidth: 0,
+                                borderRadius: '4px',
+                                bgcolor: 'primary.50',
+                                color: 'primary.main',
+                                fontWeight: 600,
+                                fontSize: 11,
+                                border: '1px solid',
+                                borderColor: 'primary.200',
+                                textTransform: 'none',
+                                boxShadow: 'none',
+                                '&:hover': { bgcolor: 'primary.50', boxShadow: 'none' },
+                                '&:active': { transform: 'scale(0.97)' },
+                              }}
+                            >
+                              Submit Quote
+                            </Button>
+                          ) : (
+                            <>
+                              <Typography
+                                component="span"
+                                sx={{ fontWeight: 600, fontSize: 11, ...lastActionToneSx(rec.lastAction) }}
+                              >
+                                {rec.lastAction}
+                              </Typography>
+                              <ChevronRight style={{ width: 14, height: 14, color: '#8091a7' }} />
+                            </>
+                          )}
+                        </Box>
+                      )}
+                    </Box>
+                  </Stack>
+                </Box>
+              </Paper>
             );
           })
         )}
-        </div>
-      </div>
+        </Box>
+        </Stack>
+      </Box>
 
-      {/* Bottom Sheets Overlay */}
       {activeSheet && (
-        <div className="absolute inset-0 z-40 bg-slate-950/50 backdrop-blur-[1px] flex items-end">
-          <div
-            className={`w-full max-h-[84%] flex flex-col bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 ${
-              platform === 'android' ? 'rounded-t-[28px]' : 'rounded-t-3xl'
-            }`}
+        <Box
+          sx={{
+            ...SHELL_OVERLAY_SX,
+            bgcolor: 'rgba(2,6,23,0.5)',
+            backdropFilter: 'blur(1px)',
+          }}
+        >
+          <Paper
+            sx={{
+              width: '100%',
+              maxHeight: '84%',
+              display: 'flex',
+              flexDirection: 'column',
+              bgcolor: 'background.paper',
+              borderTop: 1,
+              borderColor: MOBILE_BORDER,
+              borderRadius: `${sheetRadius} ${sheetRadius} 0 0`,
+            }}
           >
-            <div className="pt-2.5 pb-2 px-4 border-b border-slate-100 dark:border-slate-800">
-              <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700 mx-auto mb-2.5" />
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold">
+            <Box sx={{ pt: 1.25, pb: 1, px: 2, borderBottom: 1, borderColor: MOBILE_BORDER }}>
+              <Box
+                sx={{
+                  width: 40,
+                  height: 4,
+                  borderRadius: 999,
+                  bgcolor: (t) => (t.palette.mode === 'dark' ? '#334155' : '#cbd5e1'),
+                  mx: 'auto',
+                  mb: 1.25,
+                }}
+              />
+              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Typography component="h3" sx={{ fontSize: 14, fontWeight: 700 }}>
                   {activeSheet === 'filters' && 'Filter Transactions'}
                   {activeSheet === 'sort' && 'Sort & Page Size'}
                   {activeSheet === 'columns' && 'Visible Columns'}
                   {activeSheet === 'export' && 'Export Register'}
                   {activeSheet === 'date' && 'RFQ Date Range'}
-                </h3>
-                <button
+                </Typography>
+                <IconButton
                   type="button"
                   onClick={() => setActiveSheet(null)}
                   aria-label="Close sheet"
-                  className="min-w-[40px] min-h-[40px] flex items-center justify-center text-slate-400"
+                  sx={{ minWidth: 40, minHeight: 40, color: 'text.disabled' }}
                 >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
+                  <X style={{ width: 16, height: 16 }} />
+                </IconButton>
+              </Box>
+            </Box>
 
-            <div className="flex-1 overflow-y-auto p-4 space-y-3 thin-scrollbar">
+            <Box className="thin-scrollbar" sx={{ flex: 1, overflowY: 'auto', p: 2 }}>
+              <Stack spacing={1.5}>
               {activeSheet === 'filters' && (
                 <>
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                      Item Name / Code
-                    </label>
-                    <input
-                      type="text"
-                      value={draftFilters.itemNameCode}
-                      onChange={(e) =>
-                        setDraftFilters((p) => ({ ...p, itemNameCode: e.target.value }))
-                      }
-                      placeholder="e.g. Rakesh 200 LI Testing 32"
-                      className="w-full h-11 px-3 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
-                    />
-                  </div>
+                  {(
+                    [
+                      {
+                        key: 'itemNameCode',
+                        label: 'Item Name / Code',
+                        placeholder: 'e.g. Rakesh 200 LI Testing 32',
+                        full: true,
+                      },
+                    ] as const
+                  ).map((f) => (
+                    <Box key={f.key}>
+                      <Typography sx={{ fontSize: 12, fontWeight: 600, color: (t) => (t.palette.mode === 'dark' ? '#cbd5e1' : '#475569'), mb: 0.5 }}>
+                        {f.label}
+                      </Typography>
+                      <TextField
+                        fullWidth
+                        size="small"
+                        value={draftFilters[f.key]}
+                        onChange={(e) => setDraftFilters((p) => ({ ...p, [f.key]: e.target.value }))}
+                        placeholder={f.placeholder}
+                        sx={mutedFieldSx}
+                      />
+                    </Box>
+                  ))}
 
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.25 }}>
+                    <Box>
+                      <Typography sx={{ fontSize: 12, fontWeight: 600, color: (t) => (t.palette.mode === 'dark' ? '#cbd5e1' : '#475569'), mb: 0.5 }}>
                         RFQ No. (CONTAINS)
-                      </label>
-                      <input
-                        type="text"
+                      </Typography>
+                      <TextField
+                        fullWidth
+                        size="small"
                         value={draftFilters.rfqNo}
                         onChange={(e) => setDraftFilters((p) => ({ ...p, rfqNo: e.target.value }))}
                         placeholder="e.g. RFQ-26-69"
-                        className="w-full h-11 px-3 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                        sx={mutedFieldSx}
                       />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    </Box>
+                    <Box>
+                      <Typography sx={{ fontSize: 12, fontWeight: 600, color: (t) => (t.palette.mode === 'dark' ? '#cbd5e1' : '#475569'), mb: 0.5 }}>
                         Group RFQ No.
-                      </label>
-                      <input
-                        type="text"
+                      </Typography>
+                      <TextField
+                        fullWidth
+                        size="small"
                         value={draftFilters.groupRfqNo}
-                        onChange={(e) =>
-                          setDraftFilters((p) => ({ ...p, groupRfqNo: e.target.value }))
-                        }
+                        onChange={(e) => setDraftFilters((p) => ({ ...p, groupRfqNo: e.target.value }))}
                         placeholder="e.g. 1308"
-                        className="w-full h-11 px-3 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                        sx={mutedFieldSx}
                       />
-                    </div>
-                  </div>
+                    </Box>
+                  </Box>
 
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  <Box>
+                    <Typography sx={{ fontSize: 12, fontWeight: 600, color: (t) => (t.palette.mode === 'dark' ? '#cbd5e1' : '#475569'), mb: 0.5 }}>
                       Transaction Status (IS)
-                    </label>
-                    <select
+                    </Typography>
+                    <Select
+                      fullWidth
+                      size="small"
                       value={draftFilters.transactionStatus}
-                      onChange={(e) =>
-                        setDraftFilters((p) => ({ ...p, transactionStatus: e.target.value }))
-                      }
-                      className="w-full h-11 px-3 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                      onChange={(e) => setDraftFilters((p) => ({ ...p, transactionStatus: String(e.target.value) }))}
+                      sx={{ borderRadius: '12px', bgcolor: (t) => (t.palette.mode === 'dark' ? '#1e293b' : '#f8fafc'), fontSize: 14, minHeight: 44 }}
                     >
-                      <option value="All">All Statuses</option>
-                      <option value="Ongoing">Ongoing</option>
-                      <option value="Closed">Closed</option>
-                      <option value="Expired">Expired</option>
-                      <option value="EXPIRED">EXPIRED</option>
-                    </select>
-                  </div>
+                      <MenuItem value="All">All Statuses</MenuItem>
+                      <MenuItem value="Ongoing">Ongoing</MenuItem>
+                      <MenuItem value="Closed">Closed</MenuItem>
+                      <MenuItem value="Expired">Expired</MenuItem>
+                      <MenuItem value="EXPIRED">EXPIRED</MenuItem>
+                    </Select>
+                  </Box>
 
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.25 }}>
+                    <Box>
+                      <Typography sx={{ fontSize: 12, fontWeight: 600, color: (t) => (t.palette.mode === 'dark' ? '#cbd5e1' : '#475569'), mb: 0.5 }}>
                         Category Name / Code
-                      </label>
-                      <input
-                        type="text"
+                      </Typography>
+                      <TextField
+                        fullWidth
+                        size="small"
                         value={draftFilters.category}
-                        onChange={(e) =>
-                          setDraftFilters((p) => ({ ...p, category: e.target.value }))
-                        }
+                        onChange={(e) => setDraftFilters((p) => ({ ...p, category: e.target.value }))}
                         placeholder="e.g. Raw Material"
-                        className="w-full h-11 px-3 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                        sx={mutedFieldSx}
                       />
-                    </div>
-                    <div className="space-y-1">
-                      <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 block">
+                    </Box>
+                    <Box>
+                      <Typography sx={{ fontSize: 12, fontWeight: 600, color: (t) => (t.palette.mode === 'dark' ? '#cbd5e1' : '#475569'), mb: 0.5, display: 'block' }}>
                         Itemize (IV)
-                      </span>
-                      <button
+                      </Typography>
+                      <Button
                         type="button"
-                        onClick={() =>
-                          setDraftFilters((p) => ({ ...p, itemizeOnly: !p.itemizeOnly }))
-                        }
-                        className={`w-full h-11 px-3 rounded-xl text-xs font-semibold border flex items-center justify-between ${
-                          draftFilters.itemizeOnly
-                            ? 'bg-blue-700 text-white border-blue-700'
-                            : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'
-                        }`}
+                        fullWidth
+                        onClick={() => setDraftFilters((p) => ({ ...p, itemizeOnly: !p.itemizeOnly }))}
+                        sx={{
+                          height: 44,
+                          px: 1.5,
+                          borderRadius: '12px',
+                          fontSize: 12,
+                          fontWeight: 600,
+                          border: 1,
+                          justifyContent: 'space-between',
+                          textTransform: 'none',
+                          ...(draftFilters.itemizeOnly
+                            ? { bgcolor: '#1d4ed8', color: '#fff', borderColor: '#1d4ed8' }
+                            : {
+                                bgcolor: (t) => (t.palette.mode === 'dark' ? '#1e293b' : '#f8fafc'),
+                                borderColor: (t) => (t.palette.mode === 'dark' ? '#334155' : '#e2e8f0'),
+                                color: 'text.primary',
+                              }),
+                        }}
                       >
-                        <span>IV Only</span>
-                        {draftFilters.itemizeOnly && <Check className="w-3.5 h-3.5" />}
-                      </button>
-                    </div>
-                  </div>
+                        <Box component="span">IV Only</Box>
+                        {draftFilters.itemizeOnly && <Check style={{ width: 14, height: 14 }} />}
+                      </Button>
+                    </Box>
+                  </Box>
 
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.25 }}>
+                    <Box>
+                      <Typography sx={{ fontSize: 12, fontWeight: 600, color: (t) => (t.palette.mode === 'dark' ? '#cbd5e1' : '#475569'), mb: 0.5 }}>
                         RFQ Date (VALUE)
-                      </label>
-                      <input
-                        type="text"
+                      </Typography>
+                      <TextField
+                        fullWidth
+                        size="small"
                         value={draftFilters.rfqDate}
-                        onChange={(e) =>
-                          setDraftFilters((p) => ({ ...p, rfqDate: e.target.value }))
-                        }
+                        onChange={(e) => setDraftFilters((p) => ({ ...p, rfqDate: e.target.value }))}
                         placeholder="DD/MM/YYYY"
-                        className="w-full h-11 px-3 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                        sx={mutedFieldSx}
                       />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    </Box>
+                    <Box>
+                      <Typography sx={{ fontSize: 12, fontWeight: 600, color: (t) => (t.palette.mode === 'dark' ? '#cbd5e1' : '#475569'), mb: 0.5 }}>
                         Validity Date
-                      </label>
-                      <input
-                        type="text"
+                      </Typography>
+                      <TextField
+                        fullWidth
+                        size="small"
                         value={draftFilters.validityDate}
-                        onChange={(e) =>
-                          setDraftFilters((p) => ({ ...p, validityDate: e.target.value }))
-                        }
+                        onChange={(e) => setDraftFilters((p) => ({ ...p, validityDate: e.target.value }))}
                         placeholder="DD/MM/YYYY"
-                        className="w-full h-11 px-3 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                        sx={mutedFieldSx}
                       />
-                    </div>
-                  </div>
+                    </Box>
+                  </Box>
 
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.25 }}>
+                    <Box>
+                      <Typography sx={{ fontSize: 12, fontWeight: 600, color: (t) => (t.palette.mode === 'dark' ? '#cbd5e1' : '#475569'), mb: 0.5 }}>
                         Last Action (IS)
-                      </label>
-                      <select
+                      </Typography>
+                      <Select
+                        fullWidth
+                        size="small"
                         value={draftFilters.lastAction}
-                        onChange={(e) =>
-                          setDraftFilters((p) => ({ ...p, lastAction: e.target.value }))
-                        }
-                        className="w-full h-11 px-3 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                        onChange={(e) => setDraftFilters((p) => ({ ...p, lastAction: String(e.target.value) }))}
+                        sx={{ borderRadius: '12px', bgcolor: (t) => (t.palette.mode === 'dark' ? '#1e293b' : '#f8fafc'), fontSize: 14, minHeight: 44 }}
                       >
-                        <option value="All">All Actions</option>
-                        <option value="Off. Requoted">Off. Requoted</option>
-                        <option value="Off. Quoted">Off. Quoted</option>
-                        <option value="Pending">Pending</option>
-                        <option value="Requoted">Requoted</option>
-                      </select>
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                        <MenuItem value="All">All Actions</MenuItem>
+                        <MenuItem value="Off. Requoted">Off. Requoted</MenuItem>
+                        <MenuItem value="Off. Quoted">Off. Quoted</MenuItem>
+                        <MenuItem value="Pending">Pending</MenuItem>
+                        <MenuItem value="Requoted">Requoted</MenuItem>
+                      </Select>
+                    </Box>
+                    <Box>
+                      <Typography sx={{ fontSize: 12, fontWeight: 600, color: (t) => (t.palette.mode === 'dark' ? '#cbd5e1' : '#475569'), mb: 0.5 }}>
                         Last Action Date
-                      </label>
-                      <input
-                        type="text"
+                      </Typography>
+                      <TextField
+                        fullWidth
+                        size="small"
                         value={draftFilters.lastActionDate}
-                        onChange={(e) =>
-                          setDraftFilters((p) => ({ ...p, lastActionDate: e.target.value }))
-                        }
+                        onChange={(e) => setDraftFilters((p) => ({ ...p, lastActionDate: e.target.value }))}
                         placeholder="DD/MM/YYYY"
-                        className="w-full h-11 px-3 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                        sx={mutedFieldSx}
                       />
-                    </div>
-                  </div>
+                    </Box>
+                  </Box>
 
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.25 }}>
+                    <Box>
+                      <Typography sx={{ fontSize: 12, fontWeight: 600, color: (t) => (t.palette.mode === 'dark' ? '#cbd5e1' : '#475569'), mb: 0.5 }}>
                         Destination Name
-                      </label>
-                      <input
-                        type="text"
+                      </Typography>
+                      <TextField
+                        fullWidth
+                        size="small"
                         value={draftFilters.destinationName}
-                        onChange={(e) =>
-                          setDraftFilters((p) => ({ ...p, destinationName: e.target.value }))
-                        }
+                        onChange={(e) => setDraftFilters((p) => ({ ...p, destinationName: e.target.value }))}
                         placeholder="e.g. INTAS"
-                        className="w-full h-11 px-3 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                        sx={mutedFieldSx}
                       />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    </Box>
+                    <Box>
+                      <Typography sx={{ fontSize: 12, fontWeight: 600, color: (t) => (t.palette.mode === 'dark' ? '#cbd5e1' : '#475569'), mb: 0.5 }}>
                         Destination Code
-                      </label>
-                      <input
-                        type="text"
+                      </Typography>
+                      <TextField
+                        fullWidth
+                        size="small"
                         value={draftFilters.destinationCode}
-                        onChange={(e) =>
-                          setDraftFilters((p) => ({ ...p, destinationCode: e.target.value }))
-                        }
+                        onChange={(e) => setDraftFilters((p) => ({ ...p, destinationCode: e.target.value }))}
                         placeholder="e.g. 0097"
-                        className="w-full h-11 px-3 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                        sx={mutedFieldSx}
                       />
-                    </div>
-                  </div>
+                    </Box>
+                  </Box>
 
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.25 }}>
+                    <Box>
+                      <Typography sx={{ fontSize: 12, fontWeight: 600, color: (t) => (t.palette.mode === 'dark' ? '#cbd5e1' : '#475569'), mb: 0.5 }}>
                         Quotation Validity
-                      </label>
-                      <input
-                        type="text"
+                      </Typography>
+                      <TextField
+                        fullWidth
+                        size="small"
                         value={draftFilters.quotationValidityDate}
                         onChange={(e) =>
-                          setDraftFilters((p) => ({
-                            ...p,
-                            quotationValidityDate: e.target.value,
-                          }))
+                          setDraftFilters((p) => ({ ...p, quotationValidityDate: e.target.value }))
                         }
                         placeholder="DD/MM/YYYY"
-                        className="w-full h-11 px-3 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                        sx={mutedFieldSx}
                       />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    </Box>
+                    <Box>
+                      <Typography sx={{ fontSize: 12, fontWeight: 600, color: (t) => (t.palette.mode === 'dark' ? '#cbd5e1' : '#475569'), mb: 0.5 }}>
                         Quotation Ref No.
-                      </label>
-                      <input
-                        type="text"
+                      </Typography>
+                      <TextField
+                        fullWidth
+                        size="small"
                         value={draftFilters.quotationRefNo}
-                        onChange={(e) =>
-                          setDraftFilters((p) => ({ ...p, quotationRefNo: e.target.value }))
-                        }
+                        onChange={(e) => setDraftFilters((p) => ({ ...p, quotationRefNo: e.target.value }))}
                         placeholder="e.g. ggh"
-                        className="w-full h-11 px-3 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                        sx={mutedFieldSx}
                       />
-                    </div>
-                  </div>
+                    </Box>
+                  </Box>
                 </>
               )}
 
               {activeSheet === 'sort' && (
-                <div className="space-y-4">
-                  <div className="space-y-2">
-                    <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                <Stack spacing={2}>
+                  <Stack spacing={1}>
+                    <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary' }}>
                       Sort By Field
-                    </div>
+                    </Typography>
                     {(
                       [
                         { field: 'rfqDate', label: 'RFQ Date' },
@@ -2810,9 +3598,10 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
                         { field: 'transactionStatus', label: 'Transaction Status' },
                       ] as const
                     ).map((opt) => (
-                      <button
+                      <Button
                         key={opt.field}
                         type="button"
+                        fullWidth
                         onClick={() => {
                           if (sortField === opt.field) {
                             setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
@@ -2821,100 +3610,157 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
                             setSortDir('desc');
                           }
                         }}
-                        className="w-full min-h-[46px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between text-sm"
+                        variant="outlined"
+                        sx={{
+                          minHeight: 46,
+                          px: 1.75,
+                          borderRadius: '12px',
+                          borderColor: MOBILE_BORDER,
+                          justifyContent: 'space-between',
+                          fontSize: 14,
+                          color: 'text.primary',
+                          textTransform: 'none',
+                        }}
                       >
-                        <span className="font-medium">{opt.label}</span>
+                        <Box component="span" sx={{ fontWeight: 500 }}>{opt.label}</Box>
                         {sortField === opt.field && (
-                          <span className="text-xs font-semibold text-blue-700 dark:text-blue-400">
+                          <Box component="span" sx={{ fontSize: 12, fontWeight: 600, color: (t) => (t.palette.mode === 'dark' ? '#60a5fa' : '#1d4ed8') }}>
                             {sortDir === 'asc' ? 'Ascending' : 'Descending'}
-                          </span>
+                          </Box>
                         )}
-                      </button>
+                      </Button>
                     ))}
-                  </div>
+                  </Stack>
 
-                  <div className="space-y-2">
-                    <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  <Stack spacing={1}>
+                    <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary' }}>
                       Rows per page
-                    </div>
-                    <div className="grid grid-cols-4 gap-2">
+                    </Typography>
+                    <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 1 }}>
                       {[10, 25, 50, 100].map((size) => (
-                        <button
+                        <Button
                           key={size}
                           type="button"
+                          className="tabular-nums"
                           onClick={() => setRowsPerPage(size)}
-                          className={`min-h-[44px] rounded-xl text-xs font-semibold border tabular-nums ${
-                            rowsPerPage === size
-                              ? 'bg-blue-700 text-white border-blue-700'
-                              : 'border-slate-200 dark:border-slate-800'
-                          }`}
+                          variant="outlined"
+                          sx={{
+                            minHeight: 44,
+                            borderRadius: '12px',
+                            fontSize: 12,
+                            fontWeight: 600,
+                            ...(rowsPerPage === size
+                              ? { bgcolor: '#1d4ed8', color: '#fff', borderColor: '#1d4ed8' }
+                              : { borderColor: MOBILE_BORDER, color: 'text.primary' }),
+                          }}
                         >
                           {size}
-                        </button>
+                        </Button>
                       ))}
-                    </div>
-                  </div>
-                </div>
+                    </Box>
+                  </Stack>
+                </Stack>
               )}
 
               {activeSheet === 'columns' && (
-                <div className="space-y-1.5">
+                <Stack spacing={0.75}>
                   {ALL_COLUMNS.map((col) => {
                     const checked = visibleColumns.includes(col.key);
                     return (
-                      <button
+                      <Button
                         key={col.key}
                         type="button"
+                        fullWidth
                         onClick={() =>
                           setVisibleColumns((prev) =>
-                            prev.includes(col.key)
-                              ? prev.filter((k) => k !== col.key)
-                              : [...prev, col.key]
+                            prev.includes(col.key) ? prev.filter((k) => k !== col.key) : [...prev, col.key]
                           )
                         }
-                        className="w-full min-h-[46px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between text-sm"
+                        variant="outlined"
+                        sx={{
+                          minHeight: 46,
+                          px: 1.75,
+                          borderRadius: '12px',
+                          borderColor: MOBILE_BORDER,
+                          justifyContent: 'space-between',
+                          fontSize: 14,
+                          color: 'text.primary',
+                          textTransform: 'none',
+                        }}
                       >
-                        <span>{col.label}</span>
-                        <span
-                          className={`w-5 h-5 rounded-md border flex items-center justify-center ${
-                            checked
-                              ? 'bg-blue-700 border-blue-700 text-white'
-                              : 'border-slate-300 dark:border-slate-700'
-                          }`}
+                        <Box component="span">{col.label}</Box>
+                        <Box
+                          component="span"
+                          sx={{
+                            width: 20,
+                            height: 20,
+                            borderRadius: '6px',
+                            border: 1,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            ...(checked
+                              ? { bgcolor: '#1d4ed8', borderColor: '#1d4ed8', color: '#fff' }
+                              : { borderColor: (t) => (t.palette.mode === 'dark' ? '#334155' : '#cbd5e1') }),
+                          }}
                         >
-                          {checked && <Check className="w-3.5 h-3.5" />}
-                        </span>
-                      </button>
+                          {checked && <Check style={{ width: 14, height: 14 }} />}
+                        </Box>
+                      </Button>
                     );
                   })}
-                </div>
+                </Stack>
               )}
 
               {activeSheet === 'export' && (
-                <div className="space-y-2.5">
-                  <button
+                <Stack spacing={1.25}>
+                  <Button
                     type="button"
+                    fullWidth
                     onClick={() => {
                       setActiveSheet(null);
                       onNotify(`Exported ${filteredRecords.length} rows as CSV`);
                     }}
-                    className="w-full min-h-[50px] px-4 rounded-xl border border-slate-200 dark:border-slate-800 text-left text-sm font-semibold flex items-center justify-between"
+                    variant="outlined"
+                    sx={{
+                      minHeight: 50,
+                      px: 2,
+                      borderRadius: '12px',
+                      borderColor: MOBILE_BORDER,
+                      justifyContent: 'space-between',
+                      fontSize: 14,
+                      fontWeight: 600,
+                      color: 'text.primary',
+                      textTransform: 'none',
+                    }}
                   >
-                    <span>Export CSV (.csv)</span>
-                    <Download className="w-4 h-4 text-slate-400" />
-                  </button>
-                  <button
+                    <Box component="span">Export CSV (.csv)</Box>
+                    <Download style={{ width: 16, height: 16, color: '#94a3b8' }} />
+                  </Button>
+                  <Button
                     type="button"
+                    fullWidth
                     onClick={() => {
                       setActiveSheet(null);
                       onNotify(`Exported ${filteredRecords.length} rows as Excel (.xlsx)`);
                     }}
-                    className="w-full min-h-[50px] px-4 rounded-xl border border-slate-200 dark:border-slate-800 text-left text-sm font-semibold flex items-center justify-between"
+                    variant="outlined"
+                    sx={{
+                      minHeight: 50,
+                      px: 2,
+                      borderRadius: '12px',
+                      borderColor: MOBILE_BORDER,
+                      justifyContent: 'space-between',
+                      fontSize: 14,
+                      fontWeight: 600,
+                      color: 'text.primary',
+                      textTransform: 'none',
+                    }}
                   >
-                    <span>Export Excel (.xlsx)</span>
-                    <Download className="w-4 h-4 text-slate-400" />
-                  </button>
-                </div>
+                    <Box component="span">Export Excel (.xlsx)</Box>
+                    <Download style={{ width: 16, height: 16, color: '#94a3b8' }} />
+                  </Button>
+                </Stack>
               )}
 
               {activeSheet === 'date' && (
@@ -2927,11 +3773,22 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
                   }}
                 />
               )}
-            </div>
+              </Stack>
+            </Box>
 
             {activeSheet === 'filters' && (
-              <div className="shrink-0 p-4 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 gap-2.5">
-                <button
+              <Box
+                sx={{
+                  flexShrink: 0,
+                  p: 2,
+                  borderTop: 1,
+                  borderColor: MOBILE_BORDER,
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr',
+                  gap: 1.25,
+                }}
+              >
+                <Button
                   type="button"
                   onClick={() => {
                     setDraftFilters(DEFAULT_FILTERS);
@@ -2939,29 +3796,30 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
                     setActiveSheet(null);
                     onNotify('Cleared all register filters');
                   }}
-                  className="min-h-[46px] rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold"
+                  variant="outlined"
+                  sx={{ ...mobileCancelBtnSx, minHeight: 46, borderRadius: '12px' }}
                 >
                   Clear All
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   onClick={() => {
                     setFilters(draftFilters);
                     setActiveSheet(null);
                     onNotify('Filters applied');
                   }}
-                  className="min-h-[46px] rounded-xl bg-blue-700 text-white text-xs font-semibold"
+                  variant="contained"
+                  sx={{ ...mobilePrimaryBtnSx, minHeight: 46, borderRadius: '12px' }}
                 >
                   Apply Filters
-                </button>
-              </div>
+                </Button>
+              </Box>
             )}
-          </div>
-        </div>
+          </Paper>
+        </Box>
       )}
 
-      {/* Action Modals */}
       {renderActionModals()}
-    </div>
+    </Box>
   );
 };

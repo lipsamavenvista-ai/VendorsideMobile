@@ -1,14 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Box, IconButton } from '@mui/material';
+import { MOBILE_BORDER } from './mobileChromeSx';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface HorizontalStripProps {
   children: React.ReactNode;
   className?: string;
+  sx?: object;
 }
 
 export const HorizontalStrip: React.FC<HorizontalStripProps> = ({
   children,
   className = '',
+  sx,
 }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -81,20 +85,34 @@ export const HorizontalStrip: React.FC<HorizontalStripProps> = ({
     el.scrollBy({ left: direction * 150, behavior: 'smooth' });
   };
 
+  const nudgeBtnSx = {
+    position: 'absolute',
+    zIndex: 10,
+    width: 28,
+    height: 36,
+    borderRadius: '8px',
+    bgcolor: (t: { palette: { mode: string } }) =>
+      t.palette.mode === 'dark' ? 'rgba(15,23,42,0.95)' : 'rgba(255,255,255,0.95)',
+    border: 1,
+    borderColor: MOBILE_BORDER,
+    boxShadow: 1,
+    color: 'text.primary',
+  } as const;
+
   return (
-    <div className={`relative flex items-center ${className}`}>
+    <Box className={className} sx={{ position: 'relative', display: 'flex', alignItems: 'center', ...sx }}>
       {canScrollLeft && (
-        <button
+        <IconButton
           type="button"
           onClick={() => nudge(-1)}
           aria-label="Scroll options left"
-          className="absolute left-0 z-10 w-7 h-9 rounded-lg bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-slate-700 shadow-sm flex items-center justify-center text-slate-700 dark:text-slate-200"
+          sx={{ ...nudgeBtnSx, left: 0 }}
         >
-          <ChevronLeft className="w-4 h-4" />
-        </button>
+          <ChevronLeft style={{ width: 16, height: 16 }} />
+        </IconButton>
       )}
 
-      <div
+      <Box
         ref={scrollRef}
         onScroll={updateScrollState}
         onWheel={handleWheel}
@@ -103,21 +121,32 @@ export const HorizontalStrip: React.FC<HorizontalStripProps> = ({
         onMouseUp={stopDrag}
         onMouseLeave={stopDrag}
         onClickCapture={handleClickCapture}
-        className="flex items-center gap-2 overflow-x-auto thin-scrollbar pb-1.5 w-full cursor-grab active:cursor-grabbing select-none"
+        className="thin-scrollbar"
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 1,
+          overflowX: 'auto',
+          pb: 0.75,
+          width: '100%',
+          cursor: 'grab',
+          userSelect: 'none',
+          '&:active': { cursor: 'grabbing' },
+        }}
       >
         {children}
-      </div>
+      </Box>
 
       {canScrollRight && (
-        <button
+        <IconButton
           type="button"
           onClick={() => nudge(1)}
           aria-label="Scroll options right"
-          className="absolute right-0 z-10 w-7 h-9 rounded-lg bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-slate-700 shadow-sm flex items-center justify-center text-slate-700 dark:text-slate-200"
+          sx={{ ...nudgeBtnSx, right: 0 }}
         >
-          <ChevronRight className="w-4 h-4" />
-        </button>
+          <ChevronRight style={{ width: 16, height: 16 }} />
+        </IconButton>
       )}
-    </div>
+    </Box>
   );
 };

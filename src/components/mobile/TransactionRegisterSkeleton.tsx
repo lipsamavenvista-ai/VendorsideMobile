@@ -1,62 +1,81 @@
 import React from 'react';
+import { Box, Paper, Skeleton, Stack } from '@mui/material';
+import { MOBILE_BORDER } from './mobileChromeSx';
 
 interface TransactionRegisterSkeletonProps {
   count?: number;
 }
 
 const WIDTH_PRESETS = [
-  { rfq: 'w-44', dest: 'w-4/5', meta: 'w-2/5' },
-  { rfq: 'w-48', dest: 'w-3/4', meta: 'w-1/2' },
-  { rfq: 'w-40', dest: 'w-5/6', meta: 'w-1/3' },
-  { rfq: 'w-44', dest: 'w-2/3', meta: 'w-2/5' },
-  { rfq: 'w-48', dest: 'w-4/5', meta: 'w-1/2' },
+  { rfq: '55%', dest: '80%', meta: '40%' },
+  { rfq: '60%', dest: '75%', meta: '50%' },
+  { rfq: '50%', dest: '83%', meta: '33%' },
+  { rfq: '55%', dest: '66%', meta: '40%' },
+  { rfq: '60%', dest: '80%', meta: '50%' },
 ];
 
 export const TransactionRegisterSkeleton: React.FC<TransactionRegisterSkeletonProps> = ({
   count = 5,
 }) => {
   return (
-    <div
+    <Stack
+      spacing={1.25}
       aria-busy="true"
       aria-label="Loading Transaction Register"
-      className="space-y-2.5"
     >
       {Array.from({ length: count }).map((_, idx) => {
         const preset = WIDTH_PRESETS[idx % WIDTH_PRESETS.length];
         return (
-          <div
+          <Paper
             key={idx}
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 space-y-2.5"
+            elevation={0}
+            sx={{
+              bgcolor: 'background.paper',
+              border: '1px solid',
+              borderColor: 'grey.200',
+              borderRadius: '16px',
+              p: 1.5,
+              boxShadow: 'none',
+            }}
           >
-            {/* Header Row: Checkbox + RFQ No + Status */}
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-4 h-4 rounded skeleton-shimmer shrink-0" />
-                <div className={`h-4 ${preset.rfq} max-w-full rounded-md skeleton-shimmer`} />
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <div className="h-3.5 w-14 rounded-md skeleton-shimmer" />
-                <div className="w-3.5 h-4 rounded skeleton-shimmer" />
-              </div>
-            </div>
+            <Stack spacing={1.25}>
+              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minWidth: 0, flex: 1 }}>
+                  <Skeleton variant="rounded" width={16} height={16} sx={{ flexShrink: 0 }} />
+                  <Skeleton variant="rounded" height={16} sx={{ width: preset.rfq, maxWidth: '100%' }} />
+                </Box>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
+                  <Skeleton variant="rounded" width={56} height={14} />
+                  <Skeleton variant="rounded" width={14} height={16} />
+                </Box>
+              </Box>
 
-            {/* Summary Body: Destination + Meta + Dates/Action */}
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
-              <div className="flex items-center gap-2">
-                <div className="w-3.5 h-3.5 rounded-full skeleton-shimmer shrink-0" />
-                <div className={`h-3.5 ${preset.dest} rounded-md skeleton-shimmer`} />
-              </div>
+              <Box
+                sx={{
+                  pt: 1,
+                  borderTop: 1,
+                  borderColor: MOBILE_BORDER,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 1,
+                }}
+              >
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <Skeleton variant="circular" width={14} height={14} sx={{ flexShrink: 0 }} />
+                  <Skeleton variant="rounded" height={14} sx={{ width: preset.dest }} />
+                </Box>
 
-              <div className={`h-3 ${preset.meta} rounded-md skeleton-shimmer`} />
+                <Skeleton variant="rounded" height={12} sx={{ width: preset.meta }} />
 
-              <div className="flex items-center justify-between gap-2 pt-0.5">
-                <div className="h-3 w-36 rounded-md skeleton-shimmer" />
-                <div className="h-3 w-20 rounded-md skeleton-shimmer" />
-              </div>
-            </div>
-          </div>
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, pt: 0.25 }}>
+                  <Skeleton variant="rounded" width={144} height={12} />
+                  <Skeleton variant="rounded" width={80} height={12} />
+                </Box>
+              </Box>
+            </Stack>
+          </Paper>
         );
       })}
-    </div>
+    </Stack>
   );
 };
