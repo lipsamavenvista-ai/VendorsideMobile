@@ -12,6 +12,8 @@ import {
 } from '../data/vendxData';
 import {
   AccountDashboardMetrics,
+  AccountPermission,
+  AccountScopeFilter,
   AsnRecord,
   AuctionRecord,
   DeliveryScheduleRecord,
@@ -20,8 +22,23 @@ import {
   OtgDashboardMetrics,
   OtgModuleFlags,
   OtgPendingAsnItem,
+  OtgSubPermissionKey,
   PurchaseOrderRecord,
   TransactionRecord,
+  V3AggregatedDashboardData,
+  V3NotificationItem,
+  V3PendingActionItem,
+  V3RecentActivityItem,
+  V4QuickActionCandidate,
+  V4QuickActionType,
+  V4SearchResultItem,
+  V4WorkItem,
+  V5ActivityTimelineItem,
+  V5AttentionBucket,
+  V5AttentionTask,
+  V5ControlCenterData,
+  V5InboxItem,
+  V5JourneyStage,
   VendorAccount,
   VendorMessage,
   VendorUserProfile,
@@ -404,8 +421,11 @@ function buildAccountScopedPreviewBundle(
       rfqNo: tx.rfqNo.replace('AHMVendx RM', 'GODREJ-VK'),
       destinationName: 'Godrej Agrovet Ltd · Vikhroli Plant-GVP01',
       destinationCode: 'GVP01',
-      lastAction: idx < 2 ? 'Pending' : tx.lastAction,
-      quotationRefNo: idx < 2 ? 'Submit Quote' : tx.quotationRefNo,
+      transactionStatus: idx < 2 ? 'Ongoing' : idx === 2 ? 'Closed' : tx.transactionStatus,
+      rfqDate: idx < 2 ? `2${8 - idx}/11/2026` : tx.rfqDate,
+      validityDate: idx < 2 ? `1${8 + idx}/12/2026` : tx.validityDate,
+      lastAction: idx < 2 ? 'Pending' : idx === 2 ? 'Off. Quoted' : tx.lastAction,
+      quotationRefNo: idx < 2 ? 'Submit Quote' : idx === 2 ? 'QT-2026-VK-8841' : tx.quotationRefNo,
     }));
 
     const purchaseOrders: PurchaseOrderRecord[] = [
@@ -489,7 +509,10 @@ function buildAccountScopedPreviewBundle(
       pendingAsnItems: account.permissions.orderToGrn ? pendingAsnItems : [],
       deliverySchedules: account.permissions.orderToGrn ? deliverySchedules : [],
       asns: account.permissions.orderToGrn ? asns : [],
-      inspections: account.permissions.orderToGrn ? PREVIEW_INSPECTIONS : [],
+      inspections:
+        account.permissions.orderToGrn && defaultFlags.otgInspection === 'Y'
+          ? PREVIEW_INSPECTIONS
+          : [],
       messages,
       auctions: [], // Explicitly empty when auctions permission is false
       unreadNotifications: account.unreadNotifications ?? 2,
@@ -724,14 +747,30 @@ export async function loadWorkspaceAccountBundle(
     }
   }
 
-  const scopedTransactions = account.permissions.eSourcing ? transactions : [];
+  const stampOrigin = <T extends object>(item: T): T => ({
+    ...item,
+    originAccountId: account.id,
+    originAccountCode: account.accountId,
+    originBuyerName: account.buyerOrgName,
+    originPlant: account.plantLocation,
+  });
+
+  const scopedTransactions = (account.permissions.eSourcing ? transactions : []).map((t) => ({
+    ...t,
+    originAccountId: account.id,
+    originAccountCode: account.accountId,
+    originVendorName: account.vendorCompanyName,
+    originBuyerName: account.buyerOrgName,
+    originPlant: account.plantLocation,
+  }));
   const scopedOtgMetrics = account.permissions.orderToGrn ? otgMetrics : EMPTY_OTG_METRICS;
-  const scopedPurchaseOrders = account.permissions.orderToGrn ? purchaseOrders : [];
-  const scopedPendingAsn = account.permissions.orderToGrn ? pendingAsnItems : [];
-  const scopedSchedules = account.permissions.orderToGrn ? deliverySchedules : [];
-  const scopedAsns = account.permissions.orderToGrn ? asns : [];
-  const scopedInspections = account.permissions.orderToGrn ? inspections : [];
-  const scopedAuctions = account.permissions.auctions ? auctions : [];
+  const scopedPurchaseOrders = (account.permissions.orderToGrn ? purchaseOrders : []).map(stampOrigin);
+  const scopedPendingAsn = (account.permissions.orderToGrn ? pendingAsnItems : []).map(stampOrigin);
+  const scopedSchedules = (account.permissions.orderToGrn ? deliverySchedules : []).map(stampOrigin);
+  const scopedAsns = (account.permissions.orderToGrn ? asns : []).map(stampOrigin);
+  const scopedInspections = (account.permissions.orderToGrn ? inspections : []).map(stampOrigin);
+  const scopedMessages = messages.map(stampOrigin);
+  const scopedAuctions = (account.permissions.auctions ? auctions : []).map(stampOrigin);
 
   return {
     ...baseBundle,
@@ -742,7 +781,7 @@ export async function loadWorkspaceAccountBundle(
     deliverySchedules: scopedSchedules,
     asns: scopedAsns,
     inspections: scopedInspections,
-    messages,
+    messages: scopedMessages,
     auctions: scopedAuctions,
     dashboardMetrics: deriveAccountDashboardMetrics(
       account,
@@ -754,3 +793,1947 @@ export async function loadWorkspaceAccountBundle(
     ),
   };
 }
+
+export function resolveAccountPermissions(account: VendorAccount): AccountPermission {
+  const isActive = account.status === 'Active';
+  const otgEnabled = isActive && account.permissions.orderToGrn;
+  const inspEnabled =
+    otgEnabled && (account.otgFlags?.otgInspection ?? (otgEnabled ? 'Y' : 'N')) === 'Y';
+  const sub = account.otgPermissions ?? {};
+
+  return {
+    accountId: account.id,
+    status: account.status,
+    esourcing: isActive && account.permissions.eSourcing,
+    otg: otgEnabled,
+    po: otgEnabled && (sub.po ?? true),
+    ds: otgEnabled && (sub.ds ?? true),
+    asn: otgEnabled && (sub.asn ?? true),
+    externalInspection: otgEnabled && (sub.externalInspection ?? inspEnabled),
+    internalQA: otgEnabled && (sub.internalQA ?? inspEnabled),
+    jointQA: otgEnabled && (sub.jointQA ?? inspEnabled),
+    auctions: isActive && account.permissions.auctions,
+    notifications: account.status !== 'Inactive' && account.permissions.notifications,
+  };
+}
+
+export async function loadAllWorkspaceBundles(
+  accounts: VendorAccount[],
+  apiHost: VendxApiHost = getDefaultVendxApiHost()
+): Promise<Record<string, WorkspaceAccountDataBundle>> {
+  const entries = await Promise.all(
+    accounts.map(async (acc) => {
+      const bundle = await loadWorkspaceAccountBundle(acc, apiHost);
+      return [acc.id, bundle] as const;
+    })
+  );
+  return Object.fromEntries(entries);
+}
+
+export function deriveV3Notifications(
+  accounts: VendorAccount[],
+  permissionsByAccountId: Record<string, AccountPermission>,
+  bundlesByAccountId: Record<string, WorkspaceAccountDataBundle>,
+  readNotificationIds: Record<string, boolean>,
+  scopeFilter: AccountScopeFilter = 'all'
+): V3NotificationItem[] {
+  const targetAccounts =
+    scopeFilter === 'all' ? accounts : accounts.filter((a) => a.id === scopeFilter);
+
+  const items: V3NotificationItem[] = [];
+
+  for (const acc of targetAccounts) {
+    const perm = permissionsByAccountId[acc.id] ?? resolveAccountPermissions(acc);
+    if (!perm.notifications) continue;
+    const bundle = bundlesByAccountId[acc.id];
+    if (!bundle) continue;
+
+    if (perm.esourcing) {
+      const pendingRfq = bundle.transactions.find(
+        (t) =>
+          t.lastAction.toLowerCase() === 'pending' ||
+          t.quotationRefNo.toLowerCase() === 'submit quote'
+      );
+      if (pendingRfq) {
+        const id = `v3-notif-rfq-${acc.id}-${pendingRfq.id}`;
+        items.push({
+          id,
+          type: 'RFQ',
+          title: `Quotation Pending · ${pendingRfq.rfqNo}`,
+          description: `${pendingRfq.categoryName ?? 'Material Supply'} due ${pendingRfq.validityDate}`,
+          accountId: acc.id,
+          accountCode: acc.accountId,
+          buyerOrgName: acc.buyerOrgName,
+          plantLocation: acc.plantLocation,
+          transactionRef: pendingRfq.rfqNo,
+          timestamp: 'Today · 10:40',
+          unread: !readNotificationIds[id],
+          targetScreen: 'transaction-detail',
+          targetModule: 'esourcing',
+          recordId: pendingRfq.id,
+          requiredModule: 'eSourcing',
+        });
+      }
+    }
+
+    if (perm.po) {
+      const pendingPo = bundle.purchaseOrders.find((p) => p.status === 'Pending');
+      if (pendingPo) {
+        const id = `v3-notif-po-${acc.id}-${pendingPo.id}`;
+        items.push({
+          id,
+          type: 'PO',
+          title: `PO Acknowledgement Required · ${pendingPo.poNumber}`,
+          description: `${pendingPo.itemSummary} (${pendingPo.totalValue})`,
+          accountId: acc.id,
+          accountCode: acc.accountId,
+          buyerOrgName: acc.buyerOrgName,
+          plantLocation: acc.plantLocation,
+          transactionRef: pendingPo.poNumber,
+          timestamp: 'Today · 09:50',
+          unread: !readNotificationIds[id],
+          targetScreen: 'otg-po-detail',
+          targetModule: 'otg',
+          recordId: pendingPo.id,
+          requiredModule: 'orderToGrn',
+          requiredOtgSub: 'po',
+        });
+      }
+    }
+
+    if (perm.ds && bundle.otgMetrics.dsStages.overdue > 0) {
+      const overdueDs = bundle.deliverySchedules.find((d) => d.status === 'Overdue') ?? bundle.deliverySchedules[0];
+      const id = `v3-notif-ds-${acc.id}`;
+      items.push({
+        id,
+        type: 'Delivery',
+        title: `${bundle.otgMetrics.dsStages.overdue} Overdue Delivery Schedule${bundle.otgMetrics.dsStages.overdue > 1 ? 's' : ''}`,
+        description: overdueDs
+          ? `${overdueDs.scheduleNo} · ${overdueDs.materialName} (${overdueDs.pendingQty} ${overdueDs.uom})`
+          : `${bundle.otgMetrics.dsStages.today} due today across plant schedules`,
+        accountId: acc.id,
+        accountCode: acc.accountId,
+        buyerOrgName: acc.buyerOrgName,
+        plantLocation: acc.plantLocation,
+        transactionRef: overdueDs?.scheduleNo ?? acc.accountId,
+        timestamp: 'Today · 09:15',
+        unread: !readNotificationIds[id],
+        targetScreen: 'otg-delivery-schedules',
+        targetModule: 'otg',
+        recordId: overdueDs?.id,
+        requiredModule: 'orderToGrn',
+        requiredOtgSub: 'ds',
+      });
+    }
+
+    if (perm.asn && bundle.pendingAsnItems.length > 0) {
+      const pasn = bundle.pendingAsnItems[0];
+      const id = `v3-notif-asn-${acc.id}-${pasn.id}`;
+      items.push({
+        id,
+        type: 'ASN',
+        title: `Pending ASN Dispatch · ${pasn.poNumber}`,
+        description: `${pasn.pendingQty} ${pasn.uom} ready for ASN / Invoice submission`,
+        accountId: acc.id,
+        accountCode: acc.accountId,
+        buyerOrgName: acc.buyerOrgName,
+        plantLocation: acc.plantLocation,
+        transactionRef: pasn.poNumber,
+        timestamp: 'Yesterday · 17:20',
+        unread: !readNotificationIds[id],
+        targetScreen: 'otg-pending-asn',
+        targetModule: 'otg',
+        recordId: pasn.id,
+        requiredModule: 'orderToGrn',
+        requiredOtgSub: 'asn',
+      });
+    }
+
+    if (perm.auctions) {
+      const liveAuc = bundle.auctions.find((a) => a.status === 'Live' && a.vendorStatus !== 20);
+      if (liveAuc) {
+        const id = `v3-notif-auc-${acc.id}-${liveAuc.id}`;
+        items.push({
+          id,
+          type: 'Auction',
+          title: `Live Auction Active · ${liveAuc.auctionNumber}`,
+          description: `${liveAuc.auctionName} (${liveAuc.auctionCategory})`,
+          accountId: acc.id,
+          accountCode: acc.accountId,
+          buyerOrgName: acc.buyerOrgName,
+          plantLocation: acc.plantLocation,
+          transactionRef: liveAuc.auctionNumber,
+          timestamp: 'Live Now',
+          unread: !readNotificationIds[id],
+          targetScreen: 'auction-detail',
+          targetModule: 'auction',
+          recordId: liveAuc.id,
+          requiredModule: 'auctions',
+        });
+      }
+    }
+
+    if (perm.externalInspection || perm.internalQA || perm.jointQA) {
+      const ins = bundle.inspections.find((i) => i.status === 'Scheduled' || i.status === 'In Progress');
+      if (ins) {
+        const id = `v3-notif-ins-${acc.id}-${ins.id}`;
+        items.push({
+          id,
+          type: 'Inspection',
+          title: `Inspection Scheduled · ${ins.inspectionNo}`,
+          description: `${ins.type} QA for ${ins.poNumber} · ${ins.scheduledDate}`,
+          accountId: acc.id,
+          accountCode: acc.accountId,
+          buyerOrgName: acc.buyerOrgName,
+          plantLocation: acc.plantLocation,
+          transactionRef: ins.inspectionNo,
+          timestamp: 'Yesterday · 14:10',
+          unread: !readNotificationIds[id],
+          targetScreen:
+            ins.type === 'External'
+              ? 'otg-external-inspection'
+              : ins.type === 'Pending Internal'
+                ? 'otg-pending-internal-inspection'
+                : 'otg-internal-joint-inspection',
+          targetModule: 'otg',
+          recordId: ins.id,
+          requiredModule: 'orderToGrn',
+          requiredOtgSub:
+            ins.type === 'External'
+              ? 'externalInspection'
+              : ins.type === 'Pending Internal'
+                ? 'internalQA'
+                : 'jointQA',
+        });
+      }
+    }
+
+    for (const msg of bundle.messages.slice(0, 2)) {
+      const id = `v3-notif-msg-${acc.id}-${msg.id}`;
+      items.push({
+        id,
+        type: 'Message',
+        title: msg.subject,
+        description: msg.preview,
+        accountId: acc.id,
+        accountCode: acc.accountId,
+        buyerOrgName: acc.buyerOrgName,
+        plantLocation: acc.plantLocation,
+        transactionRef: msg.referenceNo,
+        timestamp: msg.timestamp,
+        unread: msg.unread && !readNotificationIds[id],
+        targetScreen: perm.otg ? 'otg-messages' : 'notifications',
+        targetModule: perm.otg ? 'otg' : 'home',
+        recordId: msg.id,
+        requiredModule: perm.otg ? 'orderToGrn' : 'notifications',
+      });
+    }
+  }
+
+  return items;
+}
+
+export function deriveV3DashboardData(
+  accounts: VendorAccount[],
+  permissionsByAccountId: Record<string, AccountPermission>,
+  bundlesByAccountId: Record<string, WorkspaceAccountDataBundle>,
+  scopeFilter: AccountScopeFilter,
+  readNotificationIds: Record<string, boolean>
+): V3AggregatedDashboardData {
+  const scopedAccounts =
+    scopeFilter === 'all' ? accounts : accounts.filter((a) => a.id === scopeFilter);
+
+  let totalRfqs = 0;
+  let pendingQuotations = 0;
+  let rfqOngoing = 0;
+  let rfqClosed = 0;
+  let rfqExpired = 0;
+
+  let activeAuctions = 0;
+
+  let pendingPurchaseOrders = 0;
+  let poAccepted = 0;
+  let poRejected = 0;
+
+  let dsUpcoming = 0;
+  let dsDue = 0;
+  let dsOverdue = 0;
+
+  let pendingAsn = 0;
+  let asnDispatched = 0;
+  let asnInTransit = 0;
+  let asnCompleted = 0;
+
+  const pendingActions: V3PendingActionItem[] = [];
+  const recentActivity: V3RecentActivityItem[] = [];
+
+  for (const acc of scopedAccounts) {
+    const perm = permissionsByAccountId[acc.id] ?? resolveAccountPermissions(acc);
+    const bundle = bundlesByAccountId[acc.id];
+    if (!bundle) continue;
+
+    if (perm.esourcing) {
+      totalRfqs += bundle.transactions.length;
+      for (const tx of bundle.transactions) {
+        const isPendingQuote =
+          tx.lastAction.toLowerCase() === 'pending' ||
+          tx.quotationRefNo.toLowerCase() === 'submit quote';
+        if (isPendingQuote) {
+          pendingQuotations += 1;
+        }
+        if (tx.transactionStatus === 'Ongoing') {
+          rfqOngoing += 1;
+        } else if (tx.transactionStatus === 'Closed') {
+          rfqClosed += 1;
+        } else {
+          rfqExpired += 1;
+        }
+      }
+
+      const firstPendingTx = bundle.transactions.find(
+        (t) =>
+          t.lastAction.toLowerCase() === 'pending' ||
+          t.quotationRefNo.toLowerCase() === 'submit quote'
+      );
+      if (firstPendingTx) {
+        pendingActions.push({
+          id: `pa-rfq-${acc.id}-${firstPendingTx.id}`,
+          type: firstPendingTx.transactionStatus === 'Ongoing' ? 'submit_quotation' : 'respond_rfq',
+          title:
+            firstPendingTx.transactionStatus === 'Ongoing'
+              ? `Submit quotation for ${firstPendingTx.rfqNo}`
+              : `Respond to RFQ ${firstPendingTx.rfqNo}`,
+          subtitle: firstPendingTx.categoryName ?? firstPendingTx.destinationName,
+          accountId: acc.id,
+          accountCode: acc.accountId,
+          buyerOrgName: acc.buyerOrgName,
+          plantLocation: acc.plantLocation,
+          referenceNo: firstPendingTx.rfqNo,
+          dueLabel: `Due ${firstPendingTx.validityDate}`,
+          priority: firstPendingTx.transactionStatus === 'Ongoing' ? 'high' : 'medium',
+          targetScreen: 'transaction-detail',
+          targetModule: 'esourcing',
+          recordId: firstPendingTx.id,
+        });
+      }
+
+      const quotedTx = bundle.transactions.find((t) => t.lastAction.includes('Quoted'));
+      if (firstPendingTx) {
+        recentActivity.push({
+          id: `ra-new-rfq-${acc.id}-${firstPendingTx.id}`,
+          type: 'new_rfq',
+          title: 'New RFQ received',
+          detail: `${firstPendingTx.rfqNo} · ${firstPendingTx.categoryName ?? 'Procurement'}`,
+          accountId: acc.id,
+          accountCode: acc.accountId,
+          buyerOrgName: acc.buyerOrgName,
+          referenceNo: firstPendingTx.rfqNo,
+          timestamp: firstPendingTx.rfqDate,
+          targetScreen: 'transaction-detail',
+          targetModule: 'esourcing',
+          recordId: firstPendingTx.id,
+        });
+      }
+      if (quotedTx) {
+        recentActivity.push({
+          id: `ra-quoted-${acc.id}-${quotedTx.id}`,
+          type: 'quotation_submitted',
+          title: 'Quotation submitted',
+          detail: `${quotedTx.quotationRefNo} against ${quotedTx.rfqNo}`,
+          accountId: acc.id,
+          accountCode: acc.accountId,
+          buyerOrgName: acc.buyerOrgName,
+          referenceNo: quotedTx.quotationRefNo,
+          timestamp: quotedTx.lastActionDate,
+          targetScreen: 'transaction-detail',
+          targetModule: 'esourcing',
+          recordId: quotedTx.id,
+        });
+      }
+    }
+
+    if (perm.auctions) {
+      const eligibleLive = bundle.auctions.filter(
+        (a) => a.status === 'Live' && a.vendorStatus !== 20
+      );
+      activeAuctions += eligibleLive.length;
+      if (eligibleLive[0]) {
+        pendingActions.push({
+          id: `pa-auc-${acc.id}-${eligibleLive[0].id}`,
+          type: 'participate_auction',
+          title: `Participate in ${eligibleLive[0].auctionNumber}`,
+          subtitle: `${eligibleLive[0].auctionName} · ${eligibleLive[0].auctionCategory}`,
+          accountId: acc.id,
+          accountCode: acc.accountId,
+          buyerOrgName: acc.buyerOrgName,
+          plantLocation: acc.plantLocation,
+          referenceNo: eligibleLive[0].auctionNumber,
+          dueLabel: 'Live Now',
+          priority: 'high',
+          targetScreen: 'auction-detail',
+          targetModule: 'auction',
+          recordId: eligibleLive[0].id,
+        });
+      }
+    }
+
+    if (perm.po) {
+      pendingPurchaseOrders += bundle.otgMetrics.poStages.pending;
+      poAccepted += bundle.otgMetrics.poStages.accepted;
+      poRejected += bundle.otgMetrics.poStages.rejected;
+
+      const pendingPo = bundle.purchaseOrders.find((p) => p.status === 'Pending');
+      if (pendingPo) {
+        pendingActions.push({
+          id: `pa-po-${acc.id}-${pendingPo.id}`,
+          type: 'accept_po',
+          title: `Accept PO ${pendingPo.poNumber}`,
+          subtitle: `${pendingPo.itemSummary} (${pendingPo.totalValue})`,
+          accountId: acc.id,
+          accountCode: acc.accountId,
+          buyerOrgName: acc.buyerOrgName,
+          plantLocation: acc.plantLocation,
+          referenceNo: pendingPo.poNumber,
+          dueLabel: `Due ${pendingPo.deliveryDueDate}`,
+          priority: 'high',
+          targetScreen: 'otg-po-detail',
+          targetModule: 'otg',
+          recordId: pendingPo.id,
+        });
+      }
+
+      const updatedPo = bundle.purchaseOrders.find((p) => p.status === 'Accepted') ?? bundle.purchaseOrders[0];
+      if (updatedPo) {
+        recentActivity.push({
+          id: `ra-po-${acc.id}-${updatedPo.id}`,
+          type: 'po_updated',
+          title: 'PO updated',
+          detail: `${updatedPo.poNumber} · Status: ${updatedPo.status}`,
+          accountId: acc.id,
+          accountCode: acc.accountId,
+          buyerOrgName: acc.buyerOrgName,
+          referenceNo: updatedPo.poNumber,
+          timestamp: updatedPo.poDate,
+          targetScreen: 'otg-po-detail',
+          targetModule: 'otg',
+          recordId: updatedPo.id,
+        });
+      }
+    }
+
+    if (perm.ds) {
+      dsUpcoming += bundle.otgMetrics.dsStages.future;
+      dsDue += bundle.otgMetrics.dsStages.today;
+      dsOverdue += bundle.otgMetrics.dsStages.overdue;
+
+      const ds = bundle.deliverySchedules[0];
+      if (ds) {
+        recentActivity.push({
+          id: `ra-ds-${acc.id}-${ds.id}`,
+          type: 'delivery_status_changed',
+          title: 'Delivery status changed',
+          detail: `${ds.scheduleNo} (${ds.poNumber}) marked ${ds.status}`,
+          accountId: acc.id,
+          accountCode: acc.accountId,
+          buyerOrgName: acc.buyerOrgName,
+          referenceNo: ds.scheduleNo,
+          timestamp: ds.dueDate,
+          targetScreen: 'otg-delivery-schedules',
+          targetModule: 'otg',
+          recordId: ds.id,
+        });
+      }
+    }
+
+    if (perm.asn) {
+      pendingAsn += bundle.otgMetrics.pendingAsn;
+      asnInTransit += bundle.otgMetrics.asnStages.inTransit;
+      asnDispatched +=
+        bundle.otgMetrics.asnStages.pendingForRr + bundle.otgMetrics.asnStages.pendingForGrn;
+      asnCompleted += bundle.otgMetrics.asnStages.grnCreated;
+
+      const pasn = bundle.pendingAsnItems[0];
+      if (pasn) {
+        const useInvoice = (acc.otgFlags?.invoiceRegister ?? 'Y') === 'Y';
+        pendingActions.push({
+          id: `pa-asn-${acc.id}-${pasn.id}`,
+          type: useInvoice ? 'upload_invoice' : 'create_asn',
+          title: useInvoice
+            ? `Upload invoice & ASN for ${pasn.poNumber}`
+            : `Create ASN for ${pasn.poNumber}`,
+          subtitle: `${pasn.materialName} · ${pasn.pendingQty} ${pasn.uom} pending`,
+          accountId: acc.id,
+          accountCode: acc.accountId,
+          buyerOrgName: acc.buyerOrgName,
+          plantLocation: acc.plantLocation,
+          referenceNo: pasn.poNumber,
+          dueLabel: `${pasn.pendingQty} ${pasn.uom}`,
+          priority: 'medium',
+          targetScreen: 'otg-pending-asn',
+          targetModule: 'otg',
+          recordId: pasn.id,
+        });
+      }
+
+      const asn = bundle.asns[0];
+      if (asn) {
+        recentActivity.push({
+          id: `ra-asn-${acc.id}-${asn.id}`,
+          type: 'asn_created',
+          title: 'ASN created',
+          detail: `${asn.asnNumber} · ${asn.qtyDispatched} ${asn.uom} (${asn.status})`,
+          accountId: acc.id,
+          accountCode: acc.accountId,
+          buyerOrgName: acc.buyerOrgName,
+          referenceNo: asn.asnNumber,
+          timestamp: asn.dispatchDate,
+          targetScreen: 'otg-asn',
+          targetModule: 'otg',
+          recordId: asn.id,
+        });
+      }
+    }
+
+    if (perm.externalInspection || perm.internalQA || perm.jointQA) {
+      const insp = bundle.inspections.find((i) => i.status === 'Scheduled' || i.status === 'In Progress') ?? bundle.inspections[0];
+      if (insp) {
+        pendingActions.push({
+          id: `pa-ins-${acc.id}-${insp.id}`,
+          type: 'complete_inspection',
+          title: `Complete inspection documentation · ${insp.inspectionNo}`,
+          subtitle: `${insp.type} QA for ${insp.poNumber} · ${insp.plant}`,
+          accountId: acc.id,
+          accountCode: acc.accountId,
+          buyerOrgName: acc.buyerOrgName,
+          plantLocation: acc.plantLocation,
+          referenceNo: insp.inspectionNo,
+          dueLabel: insp.scheduledDate,
+          priority: 'normal',
+          targetScreen:
+            insp.type === 'External'
+              ? 'otg-external-inspection'
+              : insp.type === 'Pending Internal'
+                ? 'otg-pending-internal-inspection'
+                : 'otg-internal-joint-inspection',
+          targetModule: 'otg',
+          recordId: insp.id,
+        });
+
+        recentActivity.push({
+          id: `ra-ins-${acc.id}-${insp.id}`,
+          type: 'inspection_scheduled',
+          title: 'Inspection scheduled',
+          detail: `${insp.inspectionNo} (${insp.type}) · ${insp.poNumber}`,
+          accountId: acc.id,
+          accountCode: acc.accountId,
+          buyerOrgName: acc.buyerOrgName,
+          referenceNo: insp.inspectionNo,
+          timestamp: insp.scheduledDate,
+          targetScreen:
+            insp.type === 'External'
+              ? 'otg-external-inspection'
+              : insp.type === 'Pending Internal'
+                ? 'otg-pending-internal-inspection'
+                : 'otg-internal-joint-inspection',
+          targetModule: 'otg',
+          recordId: insp.id,
+        });
+      }
+    }
+  }
+
+  const notifs = deriveV3Notifications(
+    accounts,
+    permissionsByAccountId,
+    bundlesByAccountId,
+    readNotificationIds,
+    scopeFilter
+  );
+
+  const priorityRank: Record<V3PendingActionItem['priority'], number> = {
+    high: 0,
+    medium: 1,
+    normal: 2,
+  };
+  pendingActions.sort((a, b) => priorityRank[a.priority] - priorityRank[b.priority]);
+
+  return {
+    kpis: {
+      totalRfqs,
+      pendingQuotations,
+      activeAuctions,
+      pendingPurchaseOrders,
+      pendingAsn,
+      overdueDeliverySchedules: dsOverdue,
+    },
+    charts: {
+      poStatus: {
+        total: pendingPurchaseOrders + poAccepted + poRejected,
+        pending: pendingPurchaseOrders,
+        accepted: poAccepted,
+        rejected: poRejected,
+      },
+      rfqStatus: {
+        total: rfqOngoing + rfqClosed + rfqExpired,
+        ongoing: rfqOngoing,
+        closed: rfqClosed,
+        expired: rfqExpired,
+      },
+      deliverySchedules: {
+        total: dsUpcoming + dsDue + dsOverdue,
+        upcoming: dsUpcoming,
+        due: dsDue,
+        overdue: dsOverdue,
+      },
+      asnStatus: {
+        total: pendingAsn + asnDispatched + asnInTransit + asnCompleted,
+        pending: pendingAsn,
+        dispatched: asnDispatched,
+        inTransit: asnInTransit,
+        completed: asnCompleted,
+      },
+    },
+    pendingActions,
+    recentActivity,
+    unreadNotifications: notifs.filter((n) => n.unread).length,
+    activeAccountsCount: accounts.filter((a) => a.status === 'Active').length,
+    totalAccountsCount: accounts.length,
+  };
+}
+
+export function getAuthorizedOtgSubPermissions(
+  accounts: VendorAccount[],
+  permissionsByAccountId: Record<string, AccountPermission>,
+  scopeFilter: AccountScopeFilter
+): Record<OtgSubPermissionKey, boolean> {
+  const scoped =
+    scopeFilter === 'all' ? accounts : accounts.filter((a) => a.id === scopeFilter);
+  const check = (key: OtgSubPermissionKey) =>
+    scoped.some((acc) => {
+      const p = permissionsByAccountId[acc.id] ?? resolveAccountPermissions(acc);
+      return p.otg && p[key];
+    });
+  return {
+    po: check('po'),
+    ds: check('ds'),
+    asn: check('asn'),
+    externalInspection: check('externalInspection'),
+    internalQA: check('internalQA'),
+    jointQA: check('jointQA'),
+  };
+}
+
+export function parseVendxDateMs(raw?: string): number | null {
+  if (!raw) return null;
+  const match = raw.match(/(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2}))?/);
+  if (!match) return null;
+  const day = Number(match[1]);
+  const month = Number(match[2]) - 1;
+  const year = Number(match[3]);
+  const hour = match[4] ? Number(match[4]) : 23;
+  const min = match[5] ? Number(match[5]) : 59;
+  const dt = new Date(year, month, day, hour, min);
+  return Number.isNaN(dt.getTime()) ? null : dt.getTime();
+}
+
+export function deriveV4WorkQueue(
+  accounts: VendorAccount[],
+  permissionsByAccountId: Record<string, AccountPermission>,
+  bundlesByAccountId: Record<string, WorkspaceAccountDataBundle>,
+  scopeFilter: AccountScopeFilter = 'all'
+): V4WorkItem[] {
+  const scopedAccounts =
+    scopeFilter === 'all' ? accounts : accounts.filter((a) => a.id === scopeFilter);
+  const nowMs = Date.now();
+  const threeDaysMs = 3 * 24 * 60 * 60 * 1000;
+  const items: V4WorkItem[] = [];
+
+  for (const acc of scopedAccounts) {
+    const perm = permissionsByAccountId[acc.id] ?? resolveAccountPermissions(acc);
+    if (perm.status !== 'Active') continue;
+    const bundle = bundlesByAccountId[acc.id];
+    if (!bundle) continue;
+
+    // 1. E-Sourcing: Pending RFQs / Quotations
+    if (perm.esourcing) {
+      for (const tx of bundle.transactions) {
+        const isPendingQuote =
+          tx.lastAction.toLowerCase() === 'pending' ||
+          tx.quotationRefNo.toLowerCase() === 'submit quote';
+        const isOngoing = tx.transactionStatus === 'Ongoing';
+        if (!isPendingQuote && !isOngoing) continue;
+
+        const deadlineMs = parseVendxDateMs(tx.validityDate);
+        const isPast = deadlineMs !== null && deadlineMs < nowMs;
+        const isApproaching = deadlineMs !== null && !isPast && deadlineMs - nowMs <= threeDaysMs;
+        const urgencyRank = isPast ? 1 : isApproaching ? 1 : isOngoing ? 2 : 3;
+        const priorityLabel: V4WorkItem['priorityLabel'] =
+          urgencyRank === 1 ? 'Urgent' : urgencyRank === 2 ? 'High' : 'Normal';
+
+        items.push({
+          id: `v4-work-rfq-${acc.id}-${tx.id}`,
+          type: isPendingQuote ? 'submit_quotation' : 'respond_rfq',
+          title: isPendingQuote ? `Submit Quotation · ${tx.rfqNo}` : `Review RFQ · ${tx.rfqNo}`,
+          subtitle: tx.categoryName ?? tx.destinationName,
+          accountId: acc.id,
+          accountCode: acc.accountId,
+          vendorCompanyName: acc.vendorCompanyName,
+          buyerOrgName: acc.buyerOrgName,
+          plantLocation: acc.plantLocation,
+          referenceNo: tx.rfqNo,
+          dueLabel: tx.validityDate ? `Validity ${tx.validityDate}` : 'No deadline specified',
+          deadlineText: tx.validityDate || 'Not specified',
+          deadlineMs,
+          urgencyRank,
+          priority: urgencyRank === 1 ? 'high' : urgencyRank === 2 ? 'medium' : 'normal',
+          priorityLabel,
+          actionLabel: isPendingQuote ? 'Submit Quote' : 'Review RFQ',
+          targetScreen: 'transaction-detail',
+          targetModule: 'esourcing',
+          recordId: tx.id,
+        });
+      }
+    }
+
+    // 2. Auctions: Eligible Live / Scheduled Auctions
+    if (perm.auctions) {
+      for (const auc of bundle.auctions) {
+        if (auc.vendorStatus === 20) continue;
+        if (auc.status !== 'Live' && auc.status !== 'Scheduled') continue;
+        const isLive = auc.status === 'Live';
+        const deadlineMs = isLive
+          ? nowMs + Math.max(0, auc.timeRemainingSeconds) * 1000
+          : parseVendxDateMs(auc.auctionStartDate);
+        const urgencyRank = isLive ? 0 : 2;
+        items.push({
+          id: `v4-work-auc-${acc.id}-${auc.id}`,
+          type: 'participate_auction',
+          title: isLive
+            ? `Participate in Live Auction · ${auc.auctionNumber}`
+            : `Upcoming Auction · ${auc.auctionNumber}`,
+          subtitle: `${auc.auctionName} · ${auc.auctionCategory}`,
+          accountId: acc.id,
+          accountCode: acc.accountId,
+          vendorCompanyName: acc.vendorCompanyName,
+          buyerOrgName: acc.buyerOrgName,
+          plantLocation: acc.plantLocation,
+          referenceNo: auc.auctionNumber,
+          dueLabel: isLive
+            ? auc.auctionEndDate ?? 'Live Bidding'
+            : auc.auctionStartDate ?? 'Scheduled',
+          deadlineText: isLive
+            ? auc.auctionEndDate ?? 'Live Now'
+            : auc.auctionStartDate ?? 'Scheduled',
+          deadlineMs,
+          urgencyRank,
+          priority: isLive ? 'high' : 'medium',
+          priorityLabel: isLive ? 'Urgent' : 'High',
+          actionLabel: isLive ? 'Enter Bid Room' : 'Review Terms',
+          targetScreen: 'auction-detail',
+          targetModule: 'auction',
+          recordId: auc.id,
+        });
+      }
+    }
+
+    // 3. Purchase Orders pending acceptance
+    if (perm.po) {
+      for (const po of bundle.purchaseOrders) {
+        if (po.status !== 'Pending') continue;
+        const deadlineMs = parseVendxDateMs(po.deliveryDueDate);
+        const isUrgent = deadlineMs !== null && deadlineMs - nowMs <= threeDaysMs;
+        items.push({
+          id: `v4-work-po-${acc.id}-${po.id}`,
+          type: 'accept_po',
+          title: `Accept PO · ${po.poNumber}`,
+          subtitle: `${po.itemSummary} (${po.totalValue})`,
+          accountId: acc.id,
+          accountCode: acc.accountId,
+          vendorCompanyName: acc.vendorCompanyName,
+          buyerOrgName: acc.buyerOrgName,
+          plantLocation: po.plantName || acc.plantLocation,
+          referenceNo: po.poNumber,
+          dueLabel: `Delivery Due ${po.deliveryDueDate}`,
+          deadlineText: po.deliveryDueDate || 'Not specified',
+          deadlineMs,
+          urgencyRank: isUrgent ? 1 : 2,
+          priority: isUrgent ? 'high' : 'medium',
+          priorityLabel: isUrgent ? 'Urgent' : 'High',
+          actionLabel: 'Review & Accept',
+          targetScreen: 'otg-po-detail',
+          targetModule: 'otg',
+          otgTab: 'po',
+          otgSubPermission: 'po',
+          recordId: po.id,
+        });
+      }
+    }
+
+    // 4. Overdue & Due Today Delivery Schedules
+    if (perm.ds) {
+      for (const ds of bundle.deliverySchedules) {
+        if (ds.status !== 'Overdue' && ds.status !== 'Today') continue;
+        const deadlineMs = parseVendxDateMs(ds.dueDate);
+        const isOverdue = ds.status === 'Overdue';
+        items.push({
+          id: `v4-work-ds-${acc.id}-${ds.id}`,
+          type: 'create_asn',
+          title: isOverdue
+            ? `Overdue Delivery · ${ds.scheduleNo}`
+            : `Delivery Due Today · ${ds.scheduleNo}`,
+          subtitle: `${ds.materialName} · ${ds.pendingQty} ${ds.uom} pending (${ds.poNumber})`,
+          accountId: acc.id,
+          accountCode: acc.accountId,
+          vendorCompanyName: acc.vendorCompanyName,
+          buyerOrgName: acc.buyerOrgName,
+          plantLocation: ds.plant || acc.plantLocation,
+          referenceNo: ds.scheduleNo,
+          dueLabel: ds.dueDate,
+          deadlineText: `${ds.dueDate} (${ds.status})`,
+          deadlineMs,
+          urgencyRank: isOverdue ? 0 : 1,
+          priority: 'high',
+          priorityLabel: 'Urgent',
+          actionLabel: perm.asn ? 'Dispatch ASN' : 'View Schedule',
+          targetScreen: 'v4-otg',
+          targetModule: 'otg',
+          otgTab: 'ds',
+          otgSubPermission: 'ds',
+          recordId: ds.id,
+        });
+      }
+    }
+
+    // 5. Pending ASN & Invoice Upload
+    if (perm.asn) {
+      const useInvoice = (acc.otgFlags?.invoiceRegister ?? 'Y') === 'Y';
+      for (const pasn of bundle.pendingAsnItems) {
+        const linkedPo = bundle.purchaseOrders.find((p) => p.poNumber === pasn.poNumber);
+        const deadlineMs = parseVendxDateMs(linkedPo?.deliveryDueDate);
+        items.push({
+          id: `v4-work-asn-${acc.id}-${pasn.id}`,
+          type: useInvoice ? 'upload_invoice' : 'create_asn',
+          title: useInvoice
+            ? `Upload Invoice & ASN · ${pasn.poNumber}`
+            : `Create ASN · ${pasn.poNumber}`,
+          subtitle: `${pasn.materialName} · ${pasn.pendingQty} ${pasn.uom} pending`,
+          accountId: acc.id,
+          accountCode: acc.accountId,
+          vendorCompanyName: acc.vendorCompanyName,
+          buyerOrgName: acc.buyerOrgName,
+          plantLocation: pasn.plant || acc.plantLocation,
+          referenceNo: pasn.poNumber,
+          dueLabel: linkedPo?.deliveryDueDate ? `Due ${linkedPo.deliveryDueDate}` : `PO Date ${pasn.poDate}`,
+          deadlineText: linkedPo?.deliveryDueDate ?? pasn.poDate,
+          deadlineMs,
+          urgencyRank: 2,
+          priority: 'medium',
+          priorityLabel: 'High',
+          actionLabel: useInvoice ? 'Upload Invoice' : 'Create ASN',
+          targetScreen: 'v4-otg',
+          targetModule: 'otg',
+          otgTab: 'asn',
+          otgSubPermission: 'asn',
+          recordId: pasn.id,
+        });
+      }
+    }
+
+    // 6. Pending Quality / Inspection documentation
+    if (perm.externalInspection || perm.internalQA || perm.jointQA) {
+      for (const insp of bundle.inspections) {
+        if (insp.status === 'Cleared') continue;
+        const allowed =
+          (insp.type === 'External' && perm.externalInspection) ||
+          (insp.type === 'Pending Internal' && perm.internalQA) ||
+          (insp.type === 'Internal & Joint' && perm.jointQA);
+        if (!allowed) continue;
+        const deadlineMs = parseVendxDateMs(insp.scheduledDate);
+        items.push({
+          id: `v4-work-ins-${acc.id}-${insp.id}`,
+          type: 'complete_inspection',
+          title: `Complete Inspection · ${insp.inspectionNo}`,
+          subtitle: `${insp.type} QA for ${insp.poNumber} · ${insp.status}`,
+          accountId: acc.id,
+          accountCode: acc.accountId,
+          vendorCompanyName: acc.vendorCompanyName,
+          buyerOrgName: acc.buyerOrgName,
+          plantLocation: insp.plant || acc.plantLocation,
+          referenceNo: insp.inspectionNo,
+          dueLabel: insp.scheduledDate,
+          deadlineText: insp.scheduledDate || 'Scheduled',
+          deadlineMs,
+          urgencyRank: insp.status === 'Hold' ? 1 : 3,
+          priority: insp.status === 'Hold' ? 'high' : 'normal',
+          priorityLabel: insp.status === 'Hold' ? 'Urgent' : 'Normal',
+          actionLabel: 'Open Quality',
+          targetScreen: 'v4-otg',
+          targetModule: 'otg',
+          otgTab: 'quality',
+          otgSubPermission:
+            insp.type === 'External'
+              ? 'externalInspection'
+              : insp.type === 'Pending Internal'
+                ? 'internalQA'
+                : 'jointQA',
+          recordId: insp.id,
+        });
+      }
+    }
+  }
+
+  return items.sort((a, b) => {
+    if (a.urgencyRank !== b.urgencyRank) return a.urgencyRank - b.urgencyRank;
+    if (a.deadlineMs !== null && b.deadlineMs !== null && a.deadlineMs !== b.deadlineMs) {
+      return a.deadlineMs - b.deadlineMs;
+    }
+    if (a.deadlineMs !== null && b.deadlineMs === null) return -1;
+    if (a.deadlineMs === null && b.deadlineMs !== null) return 1;
+    return a.title.localeCompare(b.title);
+  });
+}
+
+export function searchAllAuthorizedAccounts(
+  query: string,
+  accounts: VendorAccount[],
+  permissionsByAccountId: Record<string, AccountPermission>,
+  bundlesByAccountId: Record<string, WorkspaceAccountDataBundle>
+): V4SearchResultItem[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+
+  const matches = (...fields: Array<string | undefined | null>) =>
+    fields.some((f) => (f ?? '').toLowerCase().includes(q));
+
+  const results: V4SearchResultItem[] = [];
+
+  for (const acc of accounts) {
+    const perm = permissionsByAccountId[acc.id] ?? resolveAccountPermissions(acc);
+    if (perm.status !== 'Active') continue;
+    const bundle = bundlesByAccountId[acc.id];
+    if (!bundle) continue;
+
+    if (perm.esourcing) {
+      for (const tx of bundle.transactions) {
+        const itemText = tx.rfqForm?.items.map((i) => `${i.itemName} ${i.itemCode}`).join(' ') ?? '';
+        if (
+          matches(
+            tx.rfqNo,
+            tx.groupRfqNo,
+            tx.categoryName,
+            tx.destinationName,
+            tx.destinationCode,
+            tx.quotationRefNo,
+            itemText,
+            acc.buyerOrgName,
+            acc.plantLocation,
+            acc.accountId
+          )
+        ) {
+          results.push({
+            id: `sr-rfq-${acc.id}-${tx.id}`,
+            group: 'esourcing',
+            title: tx.rfqNo,
+            subtitle: tx.categoryName ?? tx.destinationName,
+            transactionRef: tx.rfqNo,
+            statusText: `${tx.transactionStatus} · ${tx.lastAction}`,
+            accountId: acc.id,
+            accountCode: acc.accountId,
+            vendorCompanyName: acc.vendorCompanyName,
+            buyerOrgName: acc.buyerOrgName,
+            plantLocation: tx.destinationName || acc.plantLocation,
+            targetScreen: 'transaction-detail',
+            targetModule: 'esourcing',
+            recordId: tx.id,
+          });
+        }
+      }
+    }
+
+    if (perm.auctions) {
+      for (const auc of bundle.auctions) {
+        if (auc.vendorStatus === 20) continue;
+        const itemText = auc.items?.map((i) => `${i.itemName} ${i.materialCode}`).join(' ') ?? '';
+        if (
+          matches(
+            auc.auctionNumber,
+            auc.auctionName,
+            auc.categoryProduct,
+            auc.inquiryRfqNumber,
+            itemText,
+            acc.buyerOrgName,
+            acc.plantLocation,
+            acc.accountId
+          )
+        ) {
+          results.push({
+            id: `sr-auc-${acc.id}-${auc.id}`,
+            group: 'auctions',
+            title: auc.auctionNumber,
+            subtitle: auc.auctionName,
+            transactionRef: auc.auctionNumber,
+            statusText: `${auc.status} · ${auc.auctionCategory}`,
+            accountId: acc.id,
+            accountCode: acc.accountId,
+            vendorCompanyName: acc.vendorCompanyName,
+            buyerOrgName: acc.buyerOrgName,
+            plantLocation: acc.plantLocation,
+            targetScreen: 'auction-detail',
+            targetModule: 'auction',
+            recordId: auc.id,
+          });
+        }
+      }
+    }
+
+    if (perm.po) {
+      for (const po of bundle.purchaseOrders) {
+        const lineText =
+          po.lineItems?.map((l) => `${l.materialName} ${l.materialCode}`).join(' ') ?? '';
+        if (
+          matches(
+            po.poNumber,
+            po.itemSummary,
+            po.plantName,
+            po.plantCode,
+            po.buyerContact,
+            lineText,
+            acc.buyerOrgName,
+            acc.plantLocation,
+            acc.accountId
+          )
+        ) {
+          results.push({
+            id: `sr-po-${acc.id}-${po.id}`,
+            group: 'po',
+            title: po.poNumber,
+            subtitle: `${po.itemSummary} (${po.totalValue})`,
+            transactionRef: po.poNumber,
+            statusText: `${po.status} · Due ${po.deliveryDueDate}`,
+            accountId: acc.id,
+            accountCode: acc.accountId,
+            vendorCompanyName: acc.vendorCompanyName,
+            buyerOrgName: acc.buyerOrgName,
+            plantLocation: po.plantName || acc.plantLocation,
+            targetScreen: 'otg-po-detail',
+            targetModule: 'otg',
+            otgTab: 'po',
+            recordId: po.id,
+          });
+        }
+      }
+    }
+
+    if (perm.asn) {
+      for (const asn of bundle.asns) {
+        if (
+          matches(
+            asn.asnNumber,
+            asn.poNumber,
+            asn.invoiceNo,
+            asn.transporter,
+            acc.buyerOrgName,
+            acc.plantLocation,
+            acc.accountId
+          )
+        ) {
+          results.push({
+            id: `sr-asn-${acc.id}-${asn.id}`,
+            group: 'asn',
+            title: asn.asnNumber,
+            subtitle: `${asn.poNumber} · ${asn.qtyDispatched} ${asn.uom}`,
+            transactionRef: asn.asnNumber,
+            statusText: asn.status,
+            accountId: acc.id,
+            accountCode: acc.accountId,
+            vendorCompanyName: acc.vendorCompanyName,
+            buyerOrgName: acc.buyerOrgName,
+            plantLocation: acc.plantLocation,
+            targetScreen: 'v4-otg',
+            targetModule: 'otg',
+            otgTab: 'asn',
+            recordId: asn.id,
+          });
+        }
+      }
+
+      for (const pasn of bundle.pendingAsnItems) {
+        if (
+          matches(
+            pasn.poNumber,
+            pasn.materialName,
+            pasn.materialCode,
+            pasn.plant,
+            acc.buyerOrgName,
+            acc.plantLocation,
+            acc.accountId
+          )
+        ) {
+          results.push({
+            id: `sr-pasn-${acc.id}-${pasn.id}`,
+            group: 'asn',
+            title: `${pasn.poNumber} · Pending ASN`,
+            subtitle: `${pasn.materialName} (${pasn.pendingQty} ${pasn.uom})`,
+            transactionRef: pasn.poNumber,
+            statusText: 'Pending ASN',
+            accountId: acc.id,
+            accountCode: acc.accountId,
+            vendorCompanyName: acc.vendorCompanyName,
+            buyerOrgName: acc.buyerOrgName,
+            plantLocation: pasn.plant || acc.plantLocation,
+            targetScreen: 'v4-otg',
+            targetModule: 'otg',
+            otgTab: 'asn',
+            recordId: pasn.id,
+          });
+        }
+      }
+    }
+
+    if (perm.ds) {
+      for (const ds of bundle.deliverySchedules) {
+        if (
+          matches(
+            ds.scheduleNo,
+            ds.poNumber,
+            ds.materialName,
+            ds.materialCode,
+            ds.plant,
+            acc.buyerOrgName,
+            acc.plantLocation,
+            acc.accountId
+          )
+        ) {
+          results.push({
+            id: `sr-ds-${acc.id}-${ds.id}`,
+            group: 'ds',
+            title: ds.scheduleNo,
+            subtitle: `${ds.materialName} · ${ds.poNumber}`,
+            transactionRef: ds.scheduleNo,
+            statusText: `${ds.status} · Due ${ds.dueDate}`,
+            accountId: acc.id,
+            accountCode: acc.accountId,
+            vendorCompanyName: acc.vendorCompanyName,
+            buyerOrgName: acc.buyerOrgName,
+            plantLocation: ds.plant || acc.plantLocation,
+            targetScreen: 'v4-otg',
+            targetModule: 'otg',
+            otgTab: 'ds',
+            recordId: ds.id,
+          });
+        }
+      }
+    }
+  }
+
+  return results;
+}
+
+export function getQuickActionCandidates(
+  actionType: V4QuickActionType,
+  accounts: VendorAccount[],
+  permissionsByAccountId: Record<string, AccountPermission>,
+  bundlesByAccountId: Record<string, WorkspaceAccountDataBundle>
+): V4QuickActionCandidate[] {
+  const candidates: V4QuickActionCandidate[] = [];
+
+  for (const acc of accounts) {
+    const perm = permissionsByAccountId[acc.id] ?? resolveAccountPermissions(acc);
+    if (perm.status !== 'Active') continue;
+    const bundle = bundlesByAccountId[acc.id];
+    if (!bundle) continue;
+
+    if (actionType === 'submit_quotation' && perm.esourcing) {
+      for (const tx of bundle.transactions) {
+        const pending =
+          tx.lastAction.toLowerCase() === 'pending' ||
+          tx.quotationRefNo.toLowerCase() === 'submit quote' ||
+          tx.transactionStatus === 'Ongoing';
+        if (!pending) continue;
+        candidates.push({
+          id: `qa-rfq-${acc.id}-${tx.id}`,
+          title: tx.rfqNo,
+          subtitle: tx.categoryName ?? tx.destinationName,
+          referenceNo: tx.rfqNo,
+          deadlineText: `Validity ${tx.validityDate}`,
+          accountId: acc.id,
+          accountCode: acc.accountId,
+          vendorCompanyName: acc.vendorCompanyName,
+          buyerOrgName: acc.buyerOrgName,
+          plantLocation: acc.plantLocation,
+          targetScreen: 'transaction-detail',
+          targetModule: 'esourcing',
+          recordId: tx.id,
+        });
+      }
+    }
+
+    if (actionType === 'view_auctions' && perm.auctions) {
+      for (const auc of bundle.auctions) {
+        if (auc.vendorStatus === 20 || (auc.status !== 'Live' && auc.status !== 'Scheduled')) {
+          continue;
+        }
+        candidates.push({
+          id: `qa-auc-${acc.id}-${auc.id}`,
+          title: auc.auctionNumber,
+          subtitle: `${auc.auctionName} (${auc.auctionCategory})`,
+          referenceNo: auc.auctionNumber,
+          deadlineText: auc.status === 'Live' ? 'Live Now' : auc.auctionStartDate ?? 'Scheduled',
+          accountId: acc.id,
+          accountCode: acc.accountId,
+          vendorCompanyName: acc.vendorCompanyName,
+          buyerOrgName: acc.buyerOrgName,
+          plantLocation: acc.plantLocation,
+          targetScreen: 'auction-detail',
+          targetModule: 'auction',
+          recordId: auc.id,
+        });
+      }
+    }
+
+    if (actionType === 'accept_po' && perm.po) {
+      for (const po of bundle.purchaseOrders) {
+        if (po.status !== 'Pending') continue;
+        candidates.push({
+          id: `qa-po-${acc.id}-${po.id}`,
+          title: po.poNumber,
+          subtitle: `${po.itemSummary} · ${po.totalValue}`,
+          referenceNo: po.poNumber,
+          deadlineText: `Due ${po.deliveryDueDate}`,
+          accountId: acc.id,
+          accountCode: acc.accountId,
+          vendorCompanyName: acc.vendorCompanyName,
+          buyerOrgName: acc.buyerOrgName,
+          plantLocation: po.plantName || acc.plantLocation,
+          targetScreen: 'otg-po-detail',
+          targetModule: 'otg',
+          otgTab: 'po',
+          recordId: po.id,
+        });
+      }
+    }
+
+    if (
+      (actionType === 'create_asn' || actionType === 'upload_invoice') &&
+      perm.asn
+    ) {
+      const invoiceEnabled = (acc.otgFlags?.invoiceRegister ?? 'Y') === 'Y';
+      if (actionType === 'upload_invoice' && !invoiceEnabled) continue;
+      for (const pasn of bundle.pendingAsnItems) {
+        candidates.push({
+          id: `qa-asn-${actionType}-${acc.id}-${pasn.id}`,
+          title: `${pasn.poNumber} · ${pasn.materialName}`,
+          subtitle: `${pasn.pendingQty} ${pasn.uom} pending dispatch`,
+          referenceNo: pasn.poNumber,
+          deadlineText: `PO Date ${pasn.poDate}`,
+          accountId: acc.id,
+          accountCode: acc.accountId,
+          vendorCompanyName: acc.vendorCompanyName,
+          buyerOrgName: acc.buyerOrgName,
+          plantLocation: pasn.plant || acc.plantLocation,
+          targetScreen: 'v4-otg',
+          targetModule: 'otg',
+          otgTab: 'asn',
+          recordId: pasn.id,
+        });
+      }
+    }
+  }
+
+  return candidates;
+}
+
+function classifyAttentionBucket(
+  deadlineMs: number | null,
+  explicitFlag?: 'urgent' | 'today' | 'upcoming'
+): V5AttentionBucket {
+  if (explicitFlag === 'urgent') return 'urgent';
+  if (explicitFlag === 'today') return 'due_today';
+  if (explicitFlag === 'upcoming') return 'upcoming';
+
+  if (deadlineMs === null) return 'upcoming';
+
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0).getTime();
+  const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999).getTime();
+  const urgentHorizonMs = endOfToday + 24 * 60 * 60 * 1000;
+
+  if (deadlineMs < startOfToday) return 'urgent';
+  if (deadlineMs <= endOfToday) return 'due_today';
+  if (deadlineMs <= urgentHorizonMs) return 'urgent';
+  return 'upcoming';
+}
+
+export function deriveV5InboxItems(
+  accounts: VendorAccount[],
+  permissionsByAccountId: Record<string, AccountPermission>,
+  bundlesByAccountId: Record<string, WorkspaceAccountDataBundle>,
+  readNotificationIds: Record<string, boolean>,
+  scopeFilter: AccountScopeFilter = 'all'
+): V5InboxItem[] {
+  const targetAccounts =
+    scopeFilter === 'all' ? accounts : accounts.filter((a) => a.id === scopeFilter);
+
+  const items: V5InboxItem[] = [];
+
+  for (const acc of targetAccounts) {
+    const perm = permissionsByAccountId[acc.id] ?? resolveAccountPermissions(acc);
+    if (!perm.notifications) continue;
+    const bundle = bundlesByAccountId[acc.id];
+    if (!bundle) continue;
+
+    if (perm.esourcing) {
+      for (const tx of bundle.transactions.filter(
+        (t) =>
+          t.lastAction.toLowerCase() === 'pending' ||
+          t.quotationRefNo.toLowerCase() === 'submit quote'
+      )) {
+        const id = `v5-inbox-rfq-${acc.id}-${tx.id}`;
+        items.push({
+          id,
+          type: 'RFQ',
+          title: `Submit Quotation · ${tx.rfqNo}`,
+          description: `${tx.categoryName ?? tx.destinationName} · Valid until ${tx.validityDate}`,
+          accountId: acc.id,
+          accountCode: acc.accountId,
+          vendorCompanyName: acc.vendorCompanyName,
+          buyerOrgName: acc.buyerOrgName,
+          plantLocation: acc.plantLocation,
+          transactionRef: tx.rfqNo,
+          timestamp: tx.rfqDate || 'Today',
+          unread: !readNotificationIds[id],
+          targetScreen: 'transaction-detail',
+          targetModule: 'esourcing',
+          recordId: tx.id,
+          requiredModule: 'eSourcing',
+          inboxCategory: 'orders',
+          actionRequired: true,
+          actionLabel: 'Quote RFQ',
+        });
+      }
+    }
+
+    if (perm.auctions) {
+      for (const auc of bundle.auctions.filter(
+        (a) => a.vendorStatus !== 20 && (a.status === 'Live' || a.status === 'Scheduled')
+      )) {
+        const id = `v5-inbox-auc-${acc.id}-${auc.id}`;
+        const isLive = auc.status === 'Live';
+        items.push({
+          id,
+          type: 'Auction',
+          title: isLive
+            ? `Live Auction Now · ${auc.auctionNumber}`
+            : `Upcoming Auction · ${auc.auctionNumber}`,
+          description: `${auc.auctionName} · ${auc.auctionCategory}`,
+          accountId: acc.id,
+          accountCode: acc.accountId,
+          vendorCompanyName: acc.vendorCompanyName,
+          buyerOrgName: acc.buyerOrgName,
+          plantLocation: acc.plantLocation,
+          transactionRef: auc.auctionNumber,
+          timestamp: isLive ? 'Live Now' : auc.auctionStartDate ?? 'Scheduled',
+          unread: !readNotificationIds[id],
+          targetScreen: 'auction-detail',
+          targetModule: 'auction',
+          recordId: auc.id,
+          requiredModule: 'auctions',
+          inboxCategory: 'auctions',
+          actionRequired: isLive || auc.tcStatus !== 20,
+          actionLabel: isLive ? 'Bid Room' : 'View Event',
+        });
+      }
+    }
+
+    if (perm.po) {
+      for (const po of bundle.purchaseOrders) {
+        const id = `v5-inbox-po-${acc.id}-${po.id}`;
+        const isPending = po.status === 'Pending';
+        items.push({
+          id,
+          type: 'PO',
+          title: isPending
+            ? `Accept Purchase Order · ${po.poNumber}`
+            : `PO ${po.status} · ${po.poNumber}`,
+          description: `${po.itemSummary} (${po.totalValue})`,
+          accountId: acc.id,
+          accountCode: acc.accountId,
+          vendorCompanyName: acc.vendorCompanyName,
+          buyerOrgName: acc.buyerOrgName,
+          plantLocation: po.plantName || acc.plantLocation,
+          transactionRef: po.poNumber,
+          timestamp: po.poDate,
+          unread: isPending && !readNotificationIds[id],
+          targetScreen: 'otg-po-detail',
+          targetModule: 'otg',
+          recordId: po.id,
+          requiredModule: 'orderToGrn',
+          requiredOtgSub: 'po',
+          inboxCategory: 'orders',
+          actionRequired: isPending,
+          actionLabel: isPending ? 'Accept / Reject' : 'Review PO',
+          v5OtgStatusTab: isPending ? 'needs_action' : po.status === 'Accepted' ? 'in_progress' : 'completed',
+          v5OtgWorkflow: 'po',
+        });
+      }
+    }
+
+    if (perm.ds) {
+      for (const ds of bundle.deliverySchedules.filter(
+        (d) => d.status === 'Overdue' || d.status === 'Today'
+      )) {
+        const id = `v5-inbox-ds-${acc.id}-${ds.id}`;
+        items.push({
+          id,
+          type: 'Delivery',
+          title:
+            ds.status === 'Overdue'
+              ? `Overdue Delivery · ${ds.scheduleNo}`
+              : `Delivery Due Today · ${ds.scheduleNo}`,
+          description: `${ds.materialName} · ${ds.pendingQty} ${ds.uom} pending (${ds.poNumber})`,
+          accountId: acc.id,
+          accountCode: acc.accountId,
+          vendorCompanyName: acc.vendorCompanyName,
+          buyerOrgName: acc.buyerOrgName,
+          plantLocation: ds.plant || acc.plantLocation,
+          transactionRef: ds.scheduleNo,
+          timestamp: ds.dueDate,
+          unread: !readNotificationIds[id],
+          targetScreen: 'v5-otg',
+          targetModule: 'otg',
+          recordId: ds.id,
+          requiredModule: 'orderToGrn',
+          requiredOtgSub: 'ds',
+          inboxCategory: 'deliveries',
+          actionRequired: true,
+          actionLabel: perm.asn ? 'Create ASN' : 'View Schedule',
+          v5OtgStatusTab: 'needs_action',
+          v5OtgWorkflow: 'ds',
+        });
+      }
+    }
+
+    if (perm.asn) {
+      for (const pasn of bundle.pendingAsnItems.slice(0, 3)) {
+        const id = `v5-inbox-pasn-${acc.id}-${pasn.id}`;
+        const useInv = (acc.otgFlags?.invoiceRegister ?? 'Y') === 'Y';
+        items.push({
+          id,
+          type: 'ASN',
+          title: useInv
+            ? `Upload Invoice & ASN · ${pasn.poNumber}`
+            : `Create ASN · ${pasn.poNumber}`,
+          description: `${pasn.materialName} · ${pasn.pendingQty} ${pasn.uom} ready for dispatch`,
+          accountId: acc.id,
+          accountCode: acc.accountId,
+          vendorCompanyName: acc.vendorCompanyName,
+          buyerOrgName: acc.buyerOrgName,
+          plantLocation: pasn.plant || acc.plantLocation,
+          transactionRef: pasn.poNumber,
+          timestamp: pasn.poDate,
+          unread: !readNotificationIds[id],
+          targetScreen: 'v5-otg',
+          targetModule: 'otg',
+          recordId: pasn.id,
+          requiredModule: 'orderToGrn',
+          requiredOtgSub: 'asn',
+          inboxCategory: 'deliveries',
+          actionRequired: true,
+          actionLabel: useInv ? 'Upload Invoice' : 'Create ASN',
+          v5OtgStatusTab: 'needs_action',
+          v5OtgWorkflow: 'asn',
+        });
+      }
+    }
+
+    if (perm.externalInspection || perm.internalQA || perm.jointQA) {
+      for (const ins of bundle.inspections) {
+        const id = `v5-inbox-ins-${acc.id}-${ins.id}`;
+        const actionable = ins.status === 'Hold' || ins.status === 'Scheduled';
+        items.push({
+          id,
+          type: 'Inspection',
+          title: `${ins.type} QA ${ins.status} · ${ins.inspectionNo}`,
+          description: `PO ${ins.poNumber} · ${ins.inspector}`,
+          accountId: acc.id,
+          accountCode: acc.accountId,
+          vendorCompanyName: acc.vendorCompanyName,
+          buyerOrgName: acc.buyerOrgName,
+          plantLocation: ins.plant || acc.plantLocation,
+          transactionRef: ins.inspectionNo,
+          timestamp: ins.scheduledDate,
+          unread: actionable && !readNotificationIds[id],
+          targetScreen: 'v5-otg',
+          targetModule: 'otg',
+          recordId: ins.id,
+          requiredModule: 'orderToGrn',
+          requiredOtgSub:
+            ins.type === 'External'
+              ? 'externalInspection'
+              : ins.type === 'Pending Internal'
+                ? 'internalQA'
+                : 'jointQA',
+          inboxCategory: 'deliveries',
+          actionRequired: actionable,
+          actionLabel: 'Review QA',
+          v5OtgStatusTab:
+            actionable
+              ? 'needs_action'
+              : ins.status === 'In Progress'
+                ? 'in_progress'
+                : 'completed',
+          v5OtgWorkflow:
+            ins.type === 'External'
+              ? 'externalInspection'
+              : ins.type === 'Pending Internal'
+                ? 'internalQA'
+                : 'jointQA',
+        });
+      }
+    }
+
+    for (const msg of bundle.messages) {
+      const id = `v5-inbox-msg-${acc.id}-${msg.id}`;
+      items.push({
+        id,
+        type: 'Message',
+        title: msg.subject,
+        description: msg.preview,
+        accountId: acc.id,
+        accountCode: acc.accountId,
+        vendorCompanyName: acc.vendorCompanyName,
+        buyerOrgName: acc.buyerOrgName,
+        plantLocation: acc.plantLocation,
+        transactionRef: msg.referenceNo,
+        timestamp: msg.timestamp,
+        unread: msg.unread && !readNotificationIds[id],
+        targetScreen: perm.otg ? 'otg-messages' : 'notifications',
+        targetModule: perm.otg ? 'otg' : 'home',
+        recordId: msg.id,
+        requiredModule: perm.otg ? 'orderToGrn' : 'notifications',
+        inboxCategory: 'messages',
+        actionRequired: msg.unread,
+        actionLabel: perm.otg ? 'Reply' : 'Read',
+      });
+    }
+  }
+
+  return items.sort((a, b) => {
+    if (a.actionRequired !== b.actionRequired) return a.actionRequired ? -1 : 1;
+    if (a.unread !== b.unread) return a.unread ? -1 : 1;
+    return 0;
+  });
+}
+
+export function deriveV5ControlCenterData(
+  accounts: VendorAccount[],
+  permissionsByAccountId: Record<string, AccountPermission>,
+  bundlesByAccountId: Record<string, WorkspaceAccountDataBundle>,
+  scopeFilter: AccountScopeFilter,
+  readNotificationIds: Record<string, boolean>
+): V5ControlCenterData {
+  const baseDashboard = deriveV3DashboardData(
+    accounts,
+    permissionsByAccountId,
+    bundlesByAccountId,
+    scopeFilter,
+    readNotificationIds
+  );
+
+  const scopedAccounts =
+    scopeFilter === 'all' ? accounts : accounts.filter((a) => a.id === scopeFilter);
+
+  const rawWork = deriveV4WorkQueue(
+    accounts,
+    permissionsByAccountId,
+    bundlesByAccountId,
+    scopeFilter
+  );
+
+  const urgent: V5AttentionTask[] = [];
+  const dueToday: V5AttentionTask[] = [];
+  const upcoming: V5AttentionTask[] = [];
+
+  for (const w of rawWork) {
+    let explicitFlag: 'urgent' | 'today' | 'upcoming' | undefined;
+    if (w.type === 'participate_auction') {
+      explicitFlag = w.urgencyRank === 0 ? 'urgent' : 'upcoming';
+    } else if (w.otgTab === 'ds') {
+      explicitFlag = w.urgencyRank === 0 ? 'urgent' : 'today';
+    } else if (w.type === 'complete_inspection' && w.priorityLabel === 'Urgent') {
+      explicitFlag = 'urgent';
+    }
+    const bucket = classifyAttentionBucket(w.deadlineMs, explicitFlag);
+    const task: V5AttentionTask = { ...w, bucket };
+    if (bucket === 'urgent') urgent.push(task);
+    else if (bucket === 'due_today') dueToday.push(task);
+    else upcoming.push(task);
+  }
+
+  // Stage metrics & timeline across authorized accounts
+  let rfqOngoingPending = 0;
+  let aucLiveOrScheduledPending = 0;
+  let aucInProgress = 0;
+  let aucCompleted = 0;
+  let aucTotal = 0;
+
+  let inspScheduledOrHold = 0;
+  let inspInProgress = 0;
+  let inspCleared = 0;
+  let inspTotal = 0;
+
+  let grnPending = 0;
+  let grnCreated = 0;
+
+  let anyEsourcing = false;
+  let anyAuctions = false;
+  let anyPo = false;
+  let anyDelivery = false;
+  let anyQuality = false;
+
+  const timeline: V5ActivityTimelineItem[] = [];
+
+  for (const acc of scopedAccounts) {
+    const perm = permissionsByAccountId[acc.id] ?? resolveAccountPermissions(acc);
+    const bundle = bundlesByAccountId[acc.id];
+    if (!bundle) continue;
+
+    if (perm.esourcing) {
+      anyEsourcing = true;
+      for (const tx of bundle.transactions) {
+        const isPendingQuote =
+          tx.lastAction.toLowerCase() === 'pending' ||
+          tx.quotationRefNo.toLowerCase() === 'submit quote';
+        if (tx.transactionStatus === 'Ongoing' && isPendingQuote) {
+          rfqOngoingPending += 1;
+        }
+        if (isPendingQuote) {
+          timeline.push({
+            id: `v5-act-rfq-rx-${acc.id}-${tx.id}`,
+            type: 'rfq_received',
+            title: `RFQ received · ${tx.rfqNo}`,
+            detail: `${tx.categoryName ?? tx.destinationName} · Valid till ${tx.validityDate}`,
+            referenceNo: tx.rfqNo,
+            accountId: acc.id,
+            accountCode: acc.accountId,
+            vendorCompanyName: acc.vendorCompanyName,
+            buyerOrgName: acc.buyerOrgName,
+            plantLocation: acc.plantLocation,
+            timestamp: tx.rfqDate,
+            sortMs: parseVendxDateMs(tx.rfqDate) ?? 0,
+            targetScreen: 'transaction-detail',
+            targetModule: 'esourcing',
+            recordId: tx.id,
+          });
+        } else if (tx.lastAction.toLowerCase().includes('quoted')) {
+          timeline.push({
+            id: `v5-act-rfq-qt-${acc.id}-${tx.id}`,
+            type: 'quotation_submitted',
+            title: `Quotation submitted · ${tx.quotationRefNo}`,
+            detail: `Against ${tx.rfqNo} (${tx.lastAction})`,
+            referenceNo: tx.quotationRefNo,
+            accountId: acc.id,
+            accountCode: acc.accountId,
+            vendorCompanyName: acc.vendorCompanyName,
+            buyerOrgName: acc.buyerOrgName,
+            plantLocation: acc.plantLocation,
+            timestamp: tx.lastActionDate,
+            sortMs: parseVendxDateMs(tx.lastActionDate) ?? parseVendxDateMs(tx.rfqDate) ?? 0,
+            targetScreen: 'transaction-detail',
+            targetModule: 'esourcing',
+            recordId: tx.id,
+          });
+        }
+      }
+    }
+
+    if (perm.auctions) {
+      anyAuctions = true;
+      for (const auc of bundle.auctions) {
+        if (auc.vendorStatus === 20) continue;
+        aucTotal += 1;
+        if (auc.status === 'Closed' || auc.status === 'Awarded') {
+          aucCompleted += 1;
+        } else if (auc.status === 'Live') {
+          if (auc.tcStatus !== 20 || auc.myLastBid === undefined || auc.myLastBid === null) {
+            aucLiveOrScheduledPending += 1;
+          } else {
+            aucInProgress += 1;
+          }
+          timeline.push({
+            id: `v5-act-auc-${acc.id}-${auc.id}`,
+            type: 'auction_started',
+            title: `Auction started · ${auc.auctionNumber}`,
+            detail: `${auc.auctionName} (${auc.auctionCategory})`,
+            referenceNo: auc.auctionNumber,
+            accountId: acc.id,
+            accountCode: acc.accountId,
+            vendorCompanyName: acc.vendorCompanyName,
+            buyerOrgName: acc.buyerOrgName,
+            plantLocation: acc.plantLocation,
+            timestamp: auc.auctionStartDate ?? 'Live Now',
+            sortMs: parseVendxDateMs(auc.auctionStartDate) ?? Date.now(),
+            targetScreen: 'auction-detail',
+            targetModule: 'auction',
+            recordId: auc.id,
+          });
+        } else {
+          aucLiveOrScheduledPending += 1;
+        }
+      }
+    }
+
+    if (perm.po) {
+      anyPo = true;
+      for (const po of bundle.purchaseOrders) {
+        timeline.push({
+          id: `v5-act-po-${acc.id}-${po.id}`,
+          type: 'po_received',
+          title: po.status === 'Pending' ? `PO received · ${po.poNumber}` : `PO ${po.status} · ${po.poNumber}`,
+          detail: `${po.itemSummary} (${po.totalValue})`,
+          referenceNo: po.poNumber,
+          accountId: acc.id,
+          accountCode: acc.accountId,
+          vendorCompanyName: acc.vendorCompanyName,
+          buyerOrgName: acc.buyerOrgName,
+          plantLocation: po.plantName || acc.plantLocation,
+          timestamp: po.poDate,
+          sortMs: parseVendxDateMs(po.poDate) ?? 0,
+          targetScreen: 'otg-po-detail',
+          targetModule: 'otg',
+          v5OtgStatusTab: po.status === 'Pending' ? 'needs_action' : po.status === 'Accepted' ? 'in_progress' : 'completed',
+          v5OtgWorkflow: 'po',
+          recordId: po.id,
+        });
+      }
+    }
+
+    if (perm.ds || perm.asn) {
+      anyDelivery = true;
+      if (perm.asn) {
+        grnPending += bundle.otgMetrics.grnStages?.pendingGrn ?? bundle.otgMetrics.asnStages.pendingForGrn;
+        grnCreated += bundle.otgMetrics.grnStages?.grnCreated ?? bundle.otgMetrics.asnStages.grnCreated;
+      }
+
+      for (const asn of bundle.asns) {
+        timeline.push({
+          id: `v5-act-asn-${acc.id}-${asn.id}`,
+          type: 'asn_dispatched',
+          title: `ASN dispatched · ${asn.asnNumber}`,
+          detail: `${asn.poNumber} · ${asn.qtyDispatched} ${asn.uom} (${asn.status})`,
+          referenceNo: asn.asnNumber,
+          accountId: acc.id,
+          accountCode: acc.accountId,
+          vendorCompanyName: acc.vendorCompanyName,
+          buyerOrgName: acc.buyerOrgName,
+          plantLocation: acc.plantLocation,
+          timestamp: asn.dispatchDate,
+          sortMs: parseVendxDateMs(asn.dispatchDate) ?? 0,
+          targetScreen: 'v5-otg',
+          targetModule: 'otg',
+          v5OtgStatusTab:
+            asn.status === 'GRN created'
+              ? 'completed'
+              : asn.status === 'In transit'
+                ? 'in_progress'
+                : 'waiting',
+          v5OtgWorkflow: 'asn',
+          recordId: asn.id,
+        });
+      }
+
+      if (perm.ds) {
+        for (const ds of bundle.deliverySchedules.slice(0, 2)) {
+          timeline.push({
+            id: `v5-act-ds-${acc.id}-${ds.id}`,
+            type: 'delivery_updated',
+            title: `Delivery ${ds.status.toLowerCase()} · ${ds.scheduleNo}`,
+            detail: `${ds.materialName} · ${ds.pendingQty} ${ds.uom} (${ds.poNumber})`,
+            referenceNo: ds.scheduleNo,
+            accountId: acc.id,
+            accountCode: acc.accountId,
+            vendorCompanyName: acc.vendorCompanyName,
+            buyerOrgName: acc.buyerOrgName,
+            plantLocation: ds.plant || acc.plantLocation,
+            timestamp: ds.dueDate,
+            sortMs: parseVendxDateMs(ds.dueDate) ?? 0,
+            targetScreen: 'v5-otg',
+            targetModule: 'otg',
+            v5OtgStatusTab: ds.status === 'Future' ? 'in_progress' : 'needs_action',
+            v5OtgWorkflow: 'ds',
+            recordId: ds.id,
+          });
+        }
+      }
+    }
+
+    if (perm.externalInspection || perm.internalQA || perm.jointQA) {
+      anyQuality = true;
+      for (const ins of bundle.inspections) {
+        const allowed =
+          (ins.type === 'External' && perm.externalInspection) ||
+          (ins.type === 'Pending Internal' && perm.internalQA) ||
+          (ins.type === 'Internal & Joint' && perm.jointQA);
+        if (!allowed) continue;
+        inspTotal += 1;
+        if (ins.status === 'Cleared') inspCleared += 1;
+        else if (ins.status === 'In Progress') inspInProgress += 1;
+        else inspScheduledOrHold += 1;
+
+        timeline.push({
+          id: `v5-act-ins-${acc.id}-${ins.id}`,
+          type: 'inspection_completed',
+          title:
+            ins.status === 'Cleared'
+              ? `Inspection completed · ${ins.inspectionNo}`
+              : `Inspection ${ins.status.toLowerCase()} · ${ins.inspectionNo}`,
+          detail: `${ins.type} QA for ${ins.poNumber} · ${ins.plant}`,
+          referenceNo: ins.inspectionNo,
+          accountId: acc.id,
+          accountCode: acc.accountId,
+          vendorCompanyName: acc.vendorCompanyName,
+          buyerOrgName: acc.buyerOrgName,
+          plantLocation: ins.plant || acc.plantLocation,
+          timestamp: ins.scheduledDate,
+          sortMs: parseVendxDateMs(ins.scheduledDate) ?? 0,
+          targetScreen: 'v5-otg',
+          targetModule: 'otg',
+          v5OtgStatusTab:
+            ins.status === 'Cleared'
+              ? 'completed'
+              : ins.status === 'In Progress'
+                ? 'in_progress'
+                : 'needs_action',
+          v5OtgWorkflow:
+            ins.type === 'External'
+              ? 'externalInspection'
+              : ins.type === 'Pending Internal'
+                ? 'internalQA'
+                : 'jointQA',
+          recordId: ins.id,
+        });
+      }
+    }
+  }
+
+  timeline.sort((a, b) => b.sortMs - a.sortMs);
+
+  const rfqCharts = baseDashboard.charts.rfqStatus;
+  const poCharts = baseDashboard.charts.poStatus;
+  const dsCharts = baseDashboard.charts.deliverySchedules;
+  const asnCharts = baseDashboard.charts.asnStatus;
+
+  const journey: V5JourneyStage[] = [
+    {
+      key: 'sourcing',
+      step: 1,
+      title: 'Sourcing',
+      subtitle: 'RFQs & Quotations',
+      total: rfqCharts.total,
+      pending: baseDashboard.kpis.pendingQuotations,
+      inProgress: Math.max(0, rfqCharts.ongoing - rfqOngoingPending),
+      completed: rfqCharts.closed + rfqCharts.expired,
+      enabled: anyEsourcing,
+      targetScreen: 'transaction-register',
+      targetModule: 'esourcing',
+    },
+    {
+      key: 'auctions',
+      step: 2,
+      title: 'Auctions',
+      subtitle: 'Live & Scheduled Events',
+      total: aucTotal,
+      pending: aucLiveOrScheduledPending,
+      inProgress: aucInProgress,
+      completed: aucCompleted,
+      enabled: anyAuctions,
+      targetScreen: 'auction-list',
+      targetModule: 'auction',
+    },
+    {
+      key: 'orders',
+      step: 3,
+      title: 'Order Management',
+      subtitle: 'Purchase Order Acknowledgement',
+      total: poCharts.total,
+      pending: poCharts.pending,
+      inProgress: poCharts.accepted,
+      completed: poCharts.rejected,
+      enabled: anyPo,
+      targetScreen: 'v5-otg',
+      targetModule: 'otg',
+      v5OtgStatusTab: poCharts.pending > 0 ? 'needs_action' : 'in_progress',
+      v5OtgWorkflow: 'po',
+    },
+    {
+      key: 'delivery',
+      step: 4,
+      title: 'Delivery',
+      subtitle: 'Schedules, ASN & Invoices',
+      total: dsCharts.total + asnCharts.total,
+      pending: dsCharts.overdue + dsCharts.due + asnCharts.pending,
+      inProgress: dsCharts.upcoming + asnCharts.inTransit + asnCharts.dispatched,
+      completed: asnCharts.completed,
+      enabled: anyDelivery,
+      targetScreen: 'v5-otg',
+      targetModule: 'otg',
+      v5OtgStatusTab:
+        dsCharts.overdue + dsCharts.due + asnCharts.pending > 0 ? 'needs_action' : 'in_progress',
+      v5OtgWorkflow: 'asn',
+    },
+    {
+      key: 'quality',
+      step: 5,
+      title: 'Quality & GRN',
+      subtitle: 'Inspections & Receipt Clearance',
+      total: inspTotal + grnPending + grnCreated,
+      pending: inspScheduledOrHold + grnPending,
+      inProgress: inspInProgress,
+      completed: inspCleared + grnCreated,
+      enabled: anyQuality || anyDelivery,
+      targetScreen: 'v5-otg',
+      targetModule: 'otg',
+      v5OtgStatusTab: inspScheduledOrHold + grnPending > 0 ? 'needs_action' : 'completed',
+      v5OtgWorkflow: 'externalInspection',
+    },
+  ];
+
+  const inboxItems = deriveV5InboxItems(
+    accounts,
+    permissionsByAccountId,
+    bundlesByAccountId,
+    readNotificationIds,
+    scopeFilter
+  );
+
+  return {
+    overview: {
+      totalRfqs: baseDashboard.kpis.totalRfqs,
+      pendingQuotations: baseDashboard.kpis.pendingQuotations,
+      activeAuctions: baseDashboard.kpis.activeAuctions,
+      pendingPos: baseDashboard.kpis.pendingPurchaseOrders,
+      pendingAsn: baseDashboard.kpis.pendingAsn,
+      overdueDeliveries: baseDashboard.kpis.overdueDeliverySchedules,
+      charts: baseDashboard.charts,
+      qualitySummary: {
+        total: inspTotal,
+        scheduledOrHold: inspScheduledOrHold,
+        inProgress: inspInProgress,
+        cleared: inspCleared,
+      },
+    },
+    needsAttention: {
+      urgent,
+      dueToday,
+      upcoming,
+      totalCount: urgent.length + dueToday.length + upcoming.length,
+    },
+    journey,
+    recentActivity: timeline.slice(0, 18),
+    unreadInboxCount: inboxItems.filter((n) => n.unread).length,
+    activeAccountsCount: baseDashboard.activeAccountsCount,
+    totalAccountsCount: baseDashboard.totalAccountsCount,
+  };
+}
+
+

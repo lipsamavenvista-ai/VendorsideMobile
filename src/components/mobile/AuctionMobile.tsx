@@ -119,6 +119,11 @@ interface AuctionMobileProps {
   ) => Promise<void> | void;
   onNotify: (msg: string) => void;
   onSwitchToPreview: () => void;
+  topHeaderSlot?: React.ReactNode;
+  showOriginAccount?: boolean;
+  enableUpcomingTab?: boolean;
+  unifiedSurface?: boolean;
+  unavailableState?: { title: string; message: string } | null;
 }
 
 const DEFAULT_AUCTION_FILTERS: AuctionFilters = {
@@ -176,8 +181,13 @@ export const AuctionMobile: React.FC<AuctionMobileProps> = ({
   onSendChatMessage,
   onNotify,
   onSwitchToPreview,
+  topHeaderSlot,
+  showOriginAccount = false,
+  enableUpcomingTab = false,
+  unifiedSurface = false,
+  unavailableState = null,
 }) => {
-  const [activeTab, setActiveTab] = useState<AuctionTab>('ongoing');
+  const [activeTab, setActiveTab] = useState<AuctionTab | 'upcoming'>('ongoing');
   const [roomTab, setRoomTab] = useState<'overview' | 'history' | 'items' | 'chat'>('overview');
   const [filters, setFilters] = useState<AuctionFilters>(DEFAULT_AUCTION_FILTERS);
   const [draftFilters, setDraftFilters] = useState<AuctionFilters>(DEFAULT_AUCTION_FILTERS);
@@ -385,7 +395,16 @@ export const AuctionMobile: React.FC<AuctionMobileProps> = ({
     const base = datasetMode === 'captured' ? [] : auctions;
     return base.filter((a) => {
       const isCompleted = a.stageCode >= 60 || a.status === 'Closed' || a.status === 'Awarded';
-      if (activeTab === 'ongoing' && isCompleted) return false;
+      const isUpcoming =
+        enableUpcomingTab &&
+        !isCompleted &&
+        (a.status === 'Scheduled' ||
+          a.status === 'Paused' ||
+          a.stageCode === 10 ||
+          a.stageCode === 20 ||
+          a.stageCode === 40);
+      if (activeTab === 'ongoing' && (isCompleted || isUpcoming)) return false;
+      if (activeTab === 'upcoming' && !isUpcoming) return false;
       if (activeTab === 'completed' && !isCompleted) return false;
       if (
         filters.auctionNumber &&
@@ -433,7 +452,7 @@ export const AuctionMobile: React.FC<AuctionMobileProps> = ({
       }
       return true;
     });
-  }, [datasetMode, auctions, activeTab, filters]);
+  }, [datasetMode, auctions, activeTab, filters, enableUpcomingTab]);
 
   if (selectedAuction) {
     const remaining = Math.max(0, selectedAuction.timeRemainingSeconds - tick);
@@ -571,6 +590,12 @@ export const AuctionMobile: React.FC<AuctionMobileProps> = ({
           <Paper elevation={0} sx={{ ...cardSx, p: 2, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
             <Stack direction="row" alignItems="flex-start" justifyContent="space-between" spacing={1}>
               <Box sx={{ minWidth: 0 }}>
+                {showOriginAccount && selectedAuction.originBuyerName && (
+                  <Typography sx={{ fontSize: 11, fontWeight: 600, color: 'primary.main', mb: 0.25 }}>
+                    {selectedAuction.originBuyerName} · {selectedAuction.originAccountCode}
+                    {selectedAuction.originPlant ? ` · ${selectedAuction.originPlant}` : ''}
+                  </Typography>
+                )}
                 <Typography className="tabular-nums" sx={{ fontSize: 12, color: 'text.secondary' }}>
                   {selectedAuction.auctionNumber} · {selectedAuction.auctionCategory} ·{' '}
                   {isForward ? 'Forward (H1)' : 'Reverse (L1)'}
@@ -600,7 +625,9 @@ export const AuctionMobile: React.FC<AuctionMobileProps> = ({
                 {selectedAuction.muteNotifications ? (
                   <BellOff style={{ ...iconSm, color: '#94a3b8' }} />
                 ) : (
-                  <Bell style={{ ...iconSm, color: '#1d4ed8' }} />
+                  <Box component="span" sx={{ color: (t) => (t.palette.mode === 'dark' ? 'primary.light' : 'primary.main'), display: 'inline-flex' }}>
+                    <Bell style={iconSm} />
+                  </Box>
                 )}
               </IconButton>
             </Stack>
@@ -621,7 +648,7 @@ export const AuctionMobile: React.FC<AuctionMobileProps> = ({
                 <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>
                   {selectedAuction.stageLabel}
                 </Typography>
-                <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'primary.dark', mt: 0.25 }}>
+                <Typography sx={{ fontSize: 12, fontWeight: 600, color: (t) => (t.palette.mode === 'dark' ? 'primary.light' : 'primary.dark'), mt: 0.25 }}>
                   {selectedAuction.basisOfAuction} · {selectedAuction.rfqQuantity}
                 </Typography>
               </Box>
@@ -827,7 +854,7 @@ export const AuctionMobile: React.FC<AuctionMobileProps> = ({
                             </Box>
                             <Typography
                               className="tabular-nums"
-                              sx={{ fontSize: 11, fontWeight: 700, color: 'primary.dark', flexShrink: 0 }}
+                              sx={{ fontSize: 11, fontWeight: 700, color: (t) => (t.palette.mode === 'dark' ? 'primary.light' : 'primary.dark'), flexShrink: 0 }}
                             >
                               {item.myRank ? `Rank #${item.myRank}` : 'Unranked'}
                             </Typography>
@@ -893,7 +920,7 @@ export const AuctionMobile: React.FC<AuctionMobileProps> = ({
                               sx={{
                                 fontSize: 12,
                                 fontWeight: 600,
-                                color: 'primary.dark',
+                                color: (t) => (t.palette.mode === 'dark' ? 'primary.light' : 'primary.dark'),
                                 textTransform: 'none',
                                 minWidth: 0,
                                 p: 0,
@@ -1074,7 +1101,7 @@ export const AuctionMobile: React.FC<AuctionMobileProps> = ({
                       <Typography className="tabular-nums" sx={{ fontWeight: 700, fontSize: 12 }}>
                         {formatMoney(bh.amount, bh.currency)}
                       </Typography>
-                      <Typography sx={{ fontSize: 11, fontWeight: 600, color: 'primary.dark' }}>
+                      <Typography sx={{ fontSize: 11, fontWeight: 600, color: (t) => (t.palette.mode === 'dark' ? 'primary.light' : 'primary.dark') }}>
                         {bh.rankAfterBid ? `Rank #${bh.rankAfterBid}` : bh.status}
                       </Typography>
                     </Stack>
@@ -1130,7 +1157,7 @@ export const AuctionMobile: React.FC<AuctionMobileProps> = ({
                         <Typography sx={{ fontWeight: 700, fontSize: 12 }}>
                           {formatMoney(item.myRate ?? item.currentBestRate, selectedAuction.currency)}
                         </Typography>
-                        <Typography sx={{ fontSize: 11, color: 'primary.dark' }}>
+                        <Typography sx={{ fontSize: 11, color: (t) => (t.palette.mode === 'dark' ? 'primary.light' : 'primary.dark') }}>
                           Rank #{item.myRank ?? '—'}
                         </Typography>
                       </Box>
@@ -1168,7 +1195,9 @@ export const AuctionMobile: React.FC<AuctionMobileProps> = ({
                       }}
                     >
                       <Stack direction="row" alignItems="center" spacing={1} sx={{ minWidth: 0 }}>
-                        <FileText style={{ ...iconSm, color: '#1d4ed8', flexShrink: 0 }} />
+                        <Box component="span" sx={{ color: (t) => (t.palette.mode === 'dark' ? 'primary.light' : 'primary.main'), display: 'inline-flex', flexShrink: 0 }}>
+                          <FileText style={iconSm} />
+                        </Box>
                         <Typography noWrap sx={{ fontSize: 12, fontWeight: 500 }}>
                           {spec.fileName}
                         </Typography>
@@ -1375,7 +1404,7 @@ export const AuctionMobile: React.FC<AuctionMobileProps> = ({
                       Attached Specs
                     </Typography>
                     {selectedAuction.specs!.map((s) => (
-                      <Typography key={s.fileId} sx={{ color: 'primary.dark', fontWeight: 500, fontSize: 12 }}>
+                      <Typography key={s.fileId} sx={{ color: (t) => (t.palette.mode === 'dark' ? 'primary.light' : 'primary.dark'), fontWeight: 500, fontSize: 12 }}>
                         {s.fileName}
                       </Typography>
                     ))}
@@ -1429,16 +1458,25 @@ export const AuctionMobile: React.FC<AuctionMobileProps> = ({
 
   return (
     <Box sx={{ position: 'relative', flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-      <Stack spacing={1.25} sx={{ flexShrink: 0, px: 2, pt: 1.5, pb: 1.25, borderBottom: 1, borderColor: MOBILE_BORDER }}>
-        <Box sx={segmentTrackSx}>
-          {(['ongoing', 'completed'] as const).map((tab) => (
+      <Stack spacing={1.25} sx={{ flexShrink: 0, px: 2, pt: 1.5, pb: 1.25, bgcolor: unifiedSurface ? 'background.paper' : undefined, borderBottom: 1, borderColor: MOBILE_BORDER }}>
+        {topHeaderSlot}
+        <Box
+          sx={{
+            ...segmentTrackSx,
+            gridTemplateColumns: enableUpcomingTab ? '1fr 1fr 1fr' : '1fr 1fr',
+          }}
+        >
+          {(enableUpcomingTab
+            ? (['ongoing', 'upcoming', 'completed'] as const)
+            : (['ongoing', 'completed'] as const)
+          ).map((tab) => (
             <Button
               key={tab}
               type="button"
               onClick={() => setActiveTab(tab)}
               sx={{ ...segmentBtnSx(activeTab === tab), textTransform: 'capitalize' }}
             >
-              {tab} Auction
+              {enableUpcomingTab ? tab : `${tab} Auction`}
             </Button>
           ))}
         </Box>
@@ -1468,7 +1506,7 @@ export const AuctionMobile: React.FC<AuctionMobileProps> = ({
                       theme.palette.mode === 'dark'
                         ? 'rgba(23, 37, 84, 0.4)'
                         : 'rgba(239, 246, 255, 0.7)',
-                    color: 'primary.dark',
+                    color: (t) => (t.palette.mode === 'dark' ? 'primary.light' : 'primary.dark'),
                     fontWeight: 600,
                   }
                 : {
@@ -1478,7 +1516,9 @@ export const AuctionMobile: React.FC<AuctionMobileProps> = ({
                   }),
             }}
           >
-            <Calendar style={{ ...iconXs, color: '#1d4ed8', flexShrink: 0 }} />
+            <Box component="span" sx={{ color: (t) => (t.palette.mode === 'dark' ? 'primary.light' : 'primary.main'), display: 'inline-flex', flexShrink: 0 }}>
+              <Calendar style={iconXs} />
+            </Box>
             <Typography noWrap sx={{ fontSize: 12 }}>
               {filters.dateRange === 'DD/MM/YYYY - DD/MM/YYYY'
                 ? 'All Dates (Tap to select)'
@@ -1578,7 +1618,7 @@ export const AuctionMobile: React.FC<AuctionMobileProps> = ({
               flexShrink: 0,
             }}
           >
-            <Stack direction="row" alignItems="center" spacing={1} sx={{ fontSize: 12, fontWeight: 500, color: 'primary.dark', py: 0.5 }}>
+            <Stack direction="row" alignItems="center" spacing={1} sx={{ fontSize: 12, fontWeight: 500, color: (t) => (t.palette.mode === 'dark' ? 'primary.light' : 'primary.dark'), py: 0.5 }}>
               <RefreshCw
                 style={iconSm}
                 className={
@@ -1600,7 +1640,42 @@ export const AuctionMobile: React.FC<AuctionMobileProps> = ({
           </Box>
         )}
 
-        {isSyncingAuctions ? (
+        {unavailableState ? (
+          <Paper
+            elevation={0}
+            sx={{
+              ...cardSx,
+              p: 3,
+              textAlign: 'center',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 1.25,
+              my: 2,
+              alignItems: 'center',
+            }}
+          >
+            <Box
+              sx={{
+                width: 44,
+                height: 44,
+                borderRadius: '16px',
+                bgcolor: (theme) => (theme.palette.mode === 'dark' ? '#1e293b' : '#f1f5f9'),
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'warning.main',
+              }}
+            >
+              <AlertTriangle style={iconMd} />
+            </Box>
+            <Box>
+              <Typography sx={{ fontSize: 14, fontWeight: 700 }}>{unavailableState.title}</Typography>
+              <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: 0.5, lineHeight: 1.5 }}>
+                {unavailableState.message}
+              </Typography>
+            </Box>
+          </Paper>
+        ) : isSyncingAuctions ? (
           <Stack spacing={1.5} aria-busy="true">
             {[0, 1, 2].map((i) => (
               <Paper
@@ -1750,6 +1825,12 @@ export const AuctionMobile: React.FC<AuctionMobileProps> = ({
                     >
                       {auc.auctionName}
                     </Typography>
+                    {showOriginAccount && auc.originBuyerName && (
+                      <Typography sx={{ fontSize: 11, fontWeight: 600, color: 'primary.main', mt: 0.5 }}>
+                        {auc.originBuyerName} · {auc.originAccountCode}
+                        {auc.originPlant ? ` · ${auc.originPlant}` : ''}
+                      </Typography>
+                    )}
                   </Box>
 
                   <Box
@@ -2036,7 +2117,7 @@ export const AuctionMobile: React.FC<AuctionMobileProps> = ({
                       borderRadius: '12px',
                       border: 1,
                       borderColor: MOBILE_BORDER,
-                      color: 'primary.dark',
+                      color: (t) => (t.palette.mode === 'dark' ? 'primary.light' : 'primary.dark'),
                       flexShrink: 0,
                     }}
                   >

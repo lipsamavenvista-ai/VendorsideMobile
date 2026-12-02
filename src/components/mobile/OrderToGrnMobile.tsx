@@ -69,6 +69,7 @@ import {
   OtgPoInspectionDetail,
   OtgRaiseInspectionInput,
   OtgSendMessageInput,
+  OtgSubPermissionKey,
   PoStatus,
   PurchaseOrderRecord,
   VendorMessage,
@@ -110,9 +111,16 @@ const navIconBtnSx = {
 };
 
 const poStatusColor = (status: string) => {
-  if (status === 'Accepted') return 'success.dark';
-  if (status === 'Rejected') return 'error.dark';
-  return 'warning.dark';
+  if (status === 'Accepted') {
+    return (t: { palette: { mode: string } }) =>
+      t.palette.mode === 'dark' ? 'success.light' : 'success.dark';
+  }
+  if (status === 'Rejected') {
+    return (t: { palette: { mode: string } }) =>
+      t.palette.mode === 'dark' ? 'error.light' : 'error.dark';
+  }
+  return (t: { palette: { mode: string } }) =>
+    t.palette.mode === 'dark' ? 'warning.light' : 'warning.dark';
 };
 
 interface OrderToGrnMobileProps {
@@ -143,6 +151,10 @@ interface OrderToGrnMobileProps {
   onSendMessage: (input: OtgSendMessageInput) => Promise<void> | void;
   onFetchPoInspectionDetails?: (po: PurchaseOrderRecord) => Promise<OtgPoInspectionDetail[]>;
   onNotify: (msg: string) => void;
+  topHeaderSlot?: React.ReactNode;
+  showOriginAccount?: boolean;
+  subPermissions?: Partial<Record<OtgSubPermissionKey, boolean>>;
+  unavailableState?: { title: string; message: string } | null;
 }
 
 function DonutChart({
@@ -281,7 +293,18 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
   onSendMessage,
   onFetchPoInspectionDetails,
   onNotify,
+  topHeaderSlot,
+  showOriginAccount = false,
+  subPermissions,
+  unavailableState = null,
 }) => {
+  const allowPo = subPermissions?.po ?? true;
+  const allowDs = subPermissions?.ds ?? true;
+  const allowAsn = subPermissions?.asn ?? true;
+  const allowExtQa = (subPermissions?.externalInspection ?? true) && moduleFlags.otgInspection === 'Y';
+  const allowIntQa = (subPermissions?.internalQA ?? true) && moduleFlags.otgInspection === 'Y';
+  const allowJointQa = (subPermissions?.jointQA ?? true) && moduleFlags.otgInspection === 'Y';
+
   const [poStageFilter, setPoStageFilter] = useState<'All' | PoStatus>('All');
   const [dsFilter, setDsFilter] = useState<'All' | 'Overdue' | 'Today' | 'Future'>('Overdue');
   const [asnFilter, setAsnFilter] = useState<string>('All');
@@ -351,7 +374,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
         badgeTone: 'amber',
         subtitle: `${metrics.poStages.pending} pending`,
         icon: <FileText style={iconSm} strokeWidth={1.9} />,
-        enabled: true,
+        enabled: allowPo,
       },
       {
         id: 'otg-pending-asn',
@@ -361,7 +384,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
         badgeTone: 'amber',
         subtitle: `${pendingAsnItems.length} lines`,
         icon: <FileUp style={iconSm} strokeWidth={1.9} />,
-        enabled: true,
+        enabled: allowAsn,
       },
       {
         id: 'otg-delivery-schedules',
@@ -371,7 +394,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
         badgeTone: 'red',
         subtitle: `${metrics.dsStages.overdue} overdue`,
         icon: <CalendarClock style={iconSm} strokeWidth={1.9} />,
-        enabled: true,
+        enabled: allowDs,
       },
       {
         id: 'otg-asn',
@@ -381,7 +404,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
         badgeTone: 'blue',
         subtitle: `${asns.length} active`,
         icon: <Truck style={iconSm} strokeWidth={1.9} />,
-        enabled: true,
+        enabled: allowAsn,
       },
       {
         id: 'otg-external-inspection',
@@ -391,7 +414,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
         badgeTone: 'neutral',
         subtitle: 'External QA',
         icon: <ClipboardCheck style={iconSm} strokeWidth={1.9} />,
-        enabled: moduleFlags.otgInspection === 'Y',
+        enabled: allowExtQa,
       },
       {
         id: 'otg-pending-internal-inspection',
@@ -401,7 +424,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
         badgeTone: 'neutral',
         subtitle: 'Internal QA',
         icon: <ClipboardCheck style={iconSm} strokeWidth={1.9} />,
-        enabled: moduleFlags.otgInspection === 'Y',
+        enabled: allowIntQa,
       },
       {
         id: 'otg-internal-joint-inspection',
@@ -411,7 +434,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
         badgeTone: 'neutral',
         subtitle: 'Joint QA log',
         icon: <ShieldCheck style={iconSm} strokeWidth={1.9} />,
-        enabled: moduleFlags.otgInspection === 'Y',
+        enabled: allowJointQa,
       },
       {
         id: 'otg-messages',
@@ -431,11 +454,17 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
         badgeTone: 'neutral',
         subtitle: 'Docs & MTC',
         icon: <Upload style={iconSm} strokeWidth={1.9} />,
-        enabled: true,
+        enabled: allowPo || allowAsn,
       },
     ];
     return base.filter((m) => m.enabled);
   }, [
+    allowAsn,
+    allowDs,
+    allowExtQa,
+    allowIntQa,
+    allowJointQa,
+    allowPo,
     asns.length,
     inspections,
     messages.length,
@@ -447,7 +476,6 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
     metrics.poStages.pending,
     metrics.poStages.total,
     moduleFlags.invoiceRegister,
-    moduleFlags.otgInspection,
     pendingAsnItems.length,
     pendingAsnTitle,
     unreadMsgCount,
@@ -459,6 +487,16 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
     otgSubMenus.findIndex((m) => m.id === effectiveOtgScreen)
   );
   const currentMenu = otgSubMenus[currentIndex] ?? otgSubMenus[0];
+
+  useEffect(() => {
+    if (
+      !unavailableState &&
+      effectiveOtgScreen !== 'otg-dashboard' &&
+      !otgSubMenus.some((m) => m.id === effectiveOtgScreen)
+    ) {
+      onNavigate('otg-dashboard');
+    }
+  }, [effectiveOtgScreen, onNavigate, otgSubMenus, unavailableState]);
 
   useEffect(() => {
     setBentoOpen(false);
@@ -554,6 +592,20 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
       return <OtgSkeletonCards />;
     }
 
+    if (unavailableState) {
+      return (
+        <Box sx={{ flex: 1, px: 2, pt: 2.5 }}>
+          <Paper elevation={0} sx={{ ...cardSx, p: 3, textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 1, alignItems: 'center' }}>
+            <PackageCheck style={{ ...iconLg, color: '#94a3b8' }} />
+            <Typography sx={{ fontSize: 14, fontWeight: 700 }}>{unavailableState.title}</Typography>
+            <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.5 }}>
+              {unavailableState.message}
+            </Typography>
+          </Paper>
+        </Box>
+      );
+    }
+
     if (activeScreen === 'otg-po-detail' && selectedPo) {
       return (
         <Box
@@ -573,6 +625,11 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
           <Paper elevation={0} sx={{ ...cardSx, p: 2, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
             <Stack direction="row" alignItems="flex-start" justifyContent="space-between" spacing={1}>
               <Box>
+                {showOriginAccount && selectedPo.originBuyerName && (
+                  <Typography sx={{ fontSize: 11, fontWeight: 600, color: 'primary.main', mb: 0.25 }}>
+                    {selectedPo.originBuyerName} · {selectedPo.originAccountCode}
+                  </Typography>
+                )}
                 <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
                   {selectedPo.plantName} ({selectedPo.plantCode})
                 </Typography>
@@ -646,7 +703,14 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
                 <Button
                   type="button"
                   onClick={() => handleOpenPoInspection(selectedPo)}
-                  sx={{ fontSize: 12, fontWeight: 600, color: 'primary.dark', textTransform: 'none', minWidth: 0, p: 0 }}
+                  sx={{
+                    fontSize: 12,
+                    fontWeight: 600,
+                    color: (t) => (t.palette.mode === 'dark' ? 'primary.light' : 'primary.dark'),
+                    textTransform: 'none',
+                    minWidth: 0,
+                    p: 0,
+                  }}
                 >
                   Inspection Details
                 </Button>
@@ -988,6 +1052,11 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
                             {po.totalValue}
                           </Typography>
                         </Stack>
+                        {showOriginAccount && po.originBuyerName && (
+                          <Typography noWrap sx={{ fontSize: 11, fontWeight: 600, color: 'primary.main' }}>
+                            {po.originBuyerName} · {po.originAccountCode}
+                          </Typography>
+                        )}
                       </Box>
 
                       {expanded && (
@@ -1084,6 +1153,11 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
                         <Typography noWrap sx={{ fontSize: 12, fontWeight: 500 }}>
                           {item.materialName}
                         </Typography>
+                        {showOriginAccount && item.originBuyerName && (
+                          <Typography noWrap sx={{ fontSize: 11, fontWeight: 600, color: 'primary.main' }}>
+                            {item.originBuyerName} · {item.originAccountCode}
+                          </Typography>
+                        )}
                       </Box>
 
                       {expanded && (
@@ -1222,6 +1296,11 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
                             {ds.pendingQty}/{ds.scheduledQty} {ds.uom}
                           </Typography>
                         </Stack>
+                        {showOriginAccount && ds.originBuyerName && (
+                          <Typography noWrap sx={{ fontSize: 11, fontWeight: 600, color: 'primary.main' }}>
+                            {ds.originBuyerName} · {ds.originAccountCode}
+                          </Typography>
+                        )}
                       </Box>
 
                       {expanded && (
@@ -1351,7 +1430,14 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
                             {asn.asnNumber}
                           </Typography>
                           <Stack direction="row" alignItems="center" spacing={1} sx={{ flexShrink: 0 }}>
-                            <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'primary.dark' }}>
+                            <Typography
+                              sx={{
+                                fontSize: 12,
+                                fontWeight: 600,
+                                color: (t) =>
+                                  t.palette.mode === 'dark' ? 'primary.light' : 'primary.dark',
+                              }}
+                            >
                               {asn.status}
                             </Typography>
                             {expanded ? (
@@ -1375,6 +1461,11 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
                             {asn.qtyDispatched} {asn.uom}
                           </Typography>
                         </Stack>
+                        {showOriginAccount && asn.originBuyerName && (
+                          <Typography noWrap sx={{ fontSize: 11, fontWeight: 600, color: 'primary.main' }}>
+                            {asn.originBuyerName} · {asn.originAccountCode}
+                          </Typography>
+                        )}
                       </Box>
 
                       {expanded && (
@@ -1519,6 +1610,11 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
                       <Typography className="tabular-nums" sx={{ fontSize: 12, color: 'text.secondary' }}>
                         {ins.poNumber}
                       </Typography>
+                      {showOriginAccount && ins.originBuyerName && (
+                        <Typography noWrap sx={{ fontSize: 11, fontWeight: 600, color: 'primary.main' }}>
+                          {ins.originBuyerName} · {ins.originAccountCode}
+                        </Typography>
+                      )}
                     </Box>
                     {expanded && (
                       <Box
@@ -1588,7 +1684,15 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
                     }}
                   >
                     <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
-                      <Typography className="tabular-nums" sx={{ fontSize: 12, fontWeight: 600, color: 'primary.dark' }}>
+                      <Typography
+                        className="tabular-nums"
+                        sx={{
+                          fontSize: 12,
+                          fontWeight: 600,
+                          color: (t) =>
+                            t.palette.mode === 'dark' ? 'primary.light' : 'primary.dark',
+                        }}
+                      >
                         {m.referenceNo}
                       </Typography>
                       <Stack direction="row" alignItems="center" spacing={0.75} sx={{ flexShrink: 0 }}>
@@ -1737,6 +1841,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
           gap: 1.75,
         }}
       >
+        {allowPo && (
         <Box
           component="button"
           type="button"
@@ -1760,7 +1865,16 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
                 {metrics.poStages.total}
               </Typography>
             </Box>
-            <Stack direction="row" alignItems="center" spacing={0.25} sx={{ fontSize: 12, fontWeight: 600, color: 'primary.dark' }}>
+            <Stack
+              direction="row"
+              alignItems="center"
+              spacing={0.25}
+              sx={{
+                fontSize: 12,
+                fontWeight: 600,
+                color: (t) => (t.palette.mode === 'dark' ? 'primary.light' : 'primary.dark'),
+              }}
+            >
               View POs <ChevronRight style={iconSm} />
             </Stack>
           </Stack>
@@ -1807,15 +1921,17 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
             ))}
           </Box>
         </Box>
+        )}
 
+        {(allowExtQa || allowAsn || allowIntQa) && (
         <Box
           sx={{
             display: 'grid',
             gap: 1,
-            gridTemplateColumns: moduleFlags.otgInspection === 'Y' ? '1fr 1fr 1fr' : '1fr',
+            gridTemplateColumns: `repeat(${[allowExtQa, allowAsn, allowIntQa].filter(Boolean).length}, minmax(0, 1fr))`,
           }}
         >
-          {moduleFlags.otgInspection === 'Y' && (
+          {allowExtQa && (
             <Box
               component="button"
               type="button"
@@ -1838,6 +1954,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
               </Typography>
             </Box>
           )}
+          {allowAsn && (
           <Box
             component="button"
             type="button"
@@ -1859,7 +1976,8 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
               {metrics.pendingAsn}
             </Typography>
           </Box>
-          {moduleFlags.otgInspection === 'Y' && (
+          )}
+          {allowIntQa && (
             <Box
               component="button"
               type="button"
@@ -1883,7 +2001,9 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
             </Box>
           )}
         </Box>
+        )}
 
+        {allowDs && (
         <Box
           component="button"
           type="button"
@@ -1942,7 +2062,9 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
             </Stack>
           </Stack>
         </Box>
+        )}
 
+        {allowAsn && (
         <Box
           component="button"
           type="button"
@@ -2016,8 +2138,9 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
             </Stack>
           </Stack>
         </Box>
+        )}
 
-        {moduleFlags.grn && (
+        {allowAsn && moduleFlags.grn && (
           <Box
             component="button"
             type="button"
@@ -2044,7 +2167,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
           </Box>
         )}
 
-        {moduleFlags.otgInspection === 'Y' && (
+        {allowExtQa && (
           <Box
             component="button"
             type="button"
@@ -2079,6 +2202,20 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
 
   return (
     <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, position: 'relative' }}>
+      {topHeaderSlot && (
+        <Box
+          sx={{
+            flexShrink: 0,
+            px: 2,
+            py: 1.25,
+            bgcolor: 'background.paper',
+            borderBottom: 1,
+            borderColor: MOBILE_BORDER,
+          }}
+        >
+          {topHeaderSlot}
+        </Box>
+      )}
       <Stack
         direction="row"
         alignItems="center"
@@ -2112,7 +2249,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
             color: 'text.primary',
           }}
         >
-          <Box sx={{ color: 'primary.dark', flexShrink: 0, display: 'flex' }}>{currentMenu.icon}</Box>
+          <Box sx={{ color: (t) => (t.palette.mode === 'dark' ? 'primary.light' : 'primary.dark'), flexShrink: 0, display: 'flex' }}>{currentMenu.icon}</Box>
           <Typography noWrap sx={{ fontSize: 12, fontWeight: 700 }}>
             {currentMenu.label}
           </Typography>
@@ -2215,7 +2352,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
                   sx={{
                     fontSize: 10,
                     fontWeight: 600,
-                    color: 'primary.dark',
+                    color: (t) => (t.palette.mode === 'dark' ? 'primary.light' : 'primary.dark'),
                     textTransform: 'uppercase',
                     letterSpacing: '0.06em',
                   }}
@@ -2257,7 +2394,7 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
                     }}
                   >
                     <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={0.5}>
-                      <Box sx={{ color: active ? 'inherit' : 'primary.dark', display: 'flex' }}>{item.icon}</Box>
+                      <Box sx={{ color: active ? 'inherit' : (t) => (t.palette.mode === 'dark' ? 'primary.light' : 'primary.dark'), display: 'flex' }}>{item.icon}</Box>
                       {item.count !== undefined && (
                         <Typography
                           className="tabular-nums"

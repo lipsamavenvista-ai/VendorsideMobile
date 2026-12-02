@@ -60,7 +60,6 @@ import {
   VendorUserProfile,
 } from '../../types/vendx';
 import { AccountSwitcherSheet } from './AccountSwitcherSheet';
-import { AccountSwitcherBottomSheet } from './AccountSwitcherBottomSheet';
 import { PermissionAwareNavigation } from './PermissionAwareNavigation';
 import { VendxMuiProvider } from '../../theme/VendxMuiProvider';
 import { MobileChromeProvider, useOverlayChromeController } from './MobileChromeContext';
@@ -97,6 +96,12 @@ interface MobileShellProps {
   accountSwitcherOpen: boolean;
   onOpenSwitcher: () => void;
   onCloseSwitcher: () => void;
+  v3ModuleAccess?: {
+    register: boolean;
+    otg: boolean;
+    auctions: boolean;
+    notifications: boolean;
+  };
   children: React.ReactNode;
 }
 
@@ -128,6 +133,7 @@ export const MobileShell: React.FC<MobileShellProps> = ({
   accountSwitcherOpen,
   onOpenSwitcher,
   onCloseSwitcher,
+  v3ModuleAccess,
   children,
 }) => {
   const [launcherOpen, setLauncherOpen] = React.useState(false);
@@ -154,8 +160,38 @@ export const MobileShell: React.FC<MobileShellProps> = ({
       ['transaction-register', 'transaction-detail'],
       ['otg-purchase-orders', 'otg-po-detail'],
       ['auction-list', 'auction-detail'],
-      ['v2-home', 'v2-account-dashboard'],
       ['vendor-workspace', 'v2-account-dashboard'],
+      ['v3-home', 'transaction-detail'],
+      ['v3-home', 'otg-po-detail'],
+      ['v3-home', 'auction-detail'],
+      ['v4-home', 'transaction-detail'],
+      ['v4-home', 'otg-po-detail'],
+      ['v4-home', 'auction-detail'],
+      ['v4-home', 'v4-otg'],
+      ['v4-otg', 'otg-po-detail'],
+      ['v5-home', 'transaction-detail'],
+      ['v5-home', 'otg-po-detail'],
+      ['v5-home', 'auction-detail'],
+      ['v5-home', 'v5-otg'],
+      ['v5-otg', 'otg-po-detail'],
+      ['v6-home', 'transaction-detail'],
+      ['v6-home', 'otg-po-detail'],
+      ['v6-home', 'auction-detail'],
+      ['v6-home', 'v6-otg'],
+      ['v6-home', 'v6-register'],
+      ['v6-home', 'v6-auction'],
+      ['v6-otg', 'otg-po-detail'],
+      ['v6-register', 'transaction-detail'],
+      ['v6-auction', 'auction-detail'],
+      ['v7-home', 'transaction-detail'],
+      ['v7-home', 'otg-po-detail'],
+      ['v7-home', 'auction-detail'],
+      ['v7-home', 'v7-otg'],
+      ['v7-home', 'v7-register'],
+      ['v7-home', 'v7-auction'],
+      ['v7-otg', 'otg-po-detail'],
+      ['v7-register', 'transaction-detail'],
+      ['v7-auction', 'auction-detail'],
     ];
 
     if (
@@ -172,7 +208,19 @@ export const MobileShell: React.FC<MobileShellProps> = ({
     if (
       detailPushPairs.some(([from, to]) => to === prevScreen && from === activeScreen) ||
       activeScreen === 'vendor-workspace' ||
-      activeScreen === 'v2-home' ||
+      activeScreen === 'v3-home' ||
+      activeScreen === 'v4-home' ||
+      activeScreen === 'v5-home' ||
+      activeScreen === 'v6-home' ||
+      activeScreen === 'v7-home' ||
+      (activeScreen === 'v4-otg' && prevScreen === 'otg-po-detail') ||
+      (activeScreen === 'v5-otg' && prevScreen === 'otg-po-detail') ||
+      (activeScreen === 'v6-otg' && prevScreen === 'otg-po-detail') ||
+      (activeScreen === 'v7-otg' && prevScreen === 'otg-po-detail') ||
+      (activeScreen === 'v6-register' && prevScreen === 'transaction-detail') ||
+      (activeScreen === 'v7-register' && prevScreen === 'transaction-detail') ||
+      (activeScreen === 'v6-auction' && prevScreen === 'auction-detail') ||
+      (activeScreen === 'v7-auction' && prevScreen === 'auction-detail') ||
       (activeScreen === 'otg-dashboard' && prevScreen.startsWith('otg-')) ||
       prevScreen === 'account-profile' ||
       prevScreen === 'more-drawer'
@@ -192,12 +240,31 @@ export const MobileShell: React.FC<MobileShellProps> = ({
     resetOverlays();
   }, [activeScreen, activeAccount?.id, resetOverlays]);
 
-  const permissions = activeAccount?.permissions ?? {
-    eSourcing: true,
-    orderToGrn: true,
-    auctions: true,
-    notifications: true,
-  };
+  const isModuleFirst =
+    experienceVersion === 'v3' ||
+    experienceVersion === 'v4' ||
+    experienceVersion === 'v5' ||
+    experienceVersion === 'v6' ||
+    experienceVersion === 'v7';
+  const isUnifiedSurface =
+    experienceVersion === 'v4' ||
+    experienceVersion === 'v5' ||
+    experienceVersion === 'v6' ||
+    experienceVersion === 'v7';
+
+  const permissions = isModuleFirst
+    ? {
+        eSourcing: v3ModuleAccess?.register ?? true,
+        orderToGrn: v3ModuleAccess?.otg ?? true,
+        auctions: v3ModuleAccess?.auctions ?? true,
+        notifications: v3ModuleAccess?.notifications ?? true,
+      }
+    : (activeAccount?.permissions ?? {
+        eSourcing: true,
+        orderToGrn: true,
+        auctions: true,
+        notifications: true,
+      });
 
   const dockTabs = React.useMemo(() => {
     const tabs: Array<{
@@ -288,8 +355,30 @@ export const MobileShell: React.FC<MobileShellProps> = ({
     activeDockTab === tab;
 
   const isWorkspaceScreen = activeScreen === 'vendor-workspace';
-  const isV2HomeScreen = activeScreen === 'v2-home';
-  const hideAppBar = isWorkspaceScreen || isV2HomeScreen;
+  const isV3HomeScreen = activeScreen === 'v3-home';
+  const isV4HomeScreen = activeScreen === 'v4-home';
+  const isV4OtgScreen = activeScreen === 'v4-otg';
+  const isV5HomeScreen = activeScreen === 'v5-home';
+  const isV5OtgScreen = activeScreen === 'v5-otg';
+  const isV6Screen =
+    activeScreen === 'v6-home' ||
+    activeScreen === 'v6-otg' ||
+    activeScreen === 'v6-register' ||
+    activeScreen === 'v6-auction';
+  const isV7Screen =
+    activeScreen === 'v7-home' ||
+    activeScreen === 'v7-otg' ||
+    activeScreen === 'v7-register' ||
+    activeScreen === 'v7-auction';
+  const hideAppBar =
+    isWorkspaceScreen ||
+    isV3HomeScreen ||
+    isV4HomeScreen ||
+    isV4OtgScreen ||
+    isV5HomeScreen ||
+    isV5OtgScreen ||
+    isV6Screen ||
+    isV7Screen;
 
   const isDetailScreen =
     activeScreen === 'transaction-detail' ||
@@ -299,8 +388,6 @@ export const MobileShell: React.FC<MobileShellProps> = ({
   const hideBottomNavbar =
     overlayOpen ||
     isWorkspaceScreen ||
-    isV2HomeScreen ||
-    (experienceVersion === 'v2' && !activeAccount) ||
     (experienceVersion === 'v1' && dockTabs.length === 0) ||
     isDetailScreen;
 
@@ -405,7 +492,11 @@ export const MobileShell: React.FC<MobileShellProps> = ({
         ? [
             {
               label: 'Order to GRN',
-              screen: 'otg-dashboard' as MobileScreenId,
+              screen: (experienceVersion === 'v5'
+                ? 'v5-otg'
+                : experienceVersion === 'v4'
+                  ? 'v4-otg'
+                  : 'otg-dashboard') as MobileScreenId,
               module: 'otg' as PrimaryModule,
               icon: <PackageCheck style={iconSx} strokeWidth={1.85} />,
             },
@@ -453,16 +544,33 @@ export const MobileShell: React.FC<MobileShellProps> = ({
             },
           ]
         : []),
+      ...(!isModuleFirst
+        ? [
+            {
+              label: 'Dashboard',
+              screen: 'v2-account-dashboard' as MobileScreenId,
+              module: 'home' as PrimaryModule,
+              icon: <LayoutDashboard style={iconSx} strokeWidth={1.85} />,
+            },
+          ]
+        : []),
       {
-        label: 'Dashboard',
-        screen: 'v2-account-dashboard' as MobileScreenId,
-        module: 'home' as PrimaryModule,
-        icon: <LayoutDashboard style={iconSx} strokeWidth={1.85} />,
-      },
-      {
-        label: experienceVersion === 'v2' ? 'Unified Home' : 'Workspaces',
-        screen: (experienceVersion === 'v2' ? 'v2-home' : 'vendor-workspace') as MobileScreenId,
-        module: (experienceVersion === 'v2' ? 'home' : activeModule) as PrimaryModule,
+        label:
+          experienceVersion === 'v5'
+            ? 'Control Center'
+            : experienceVersion === 'v4'
+              ? 'My Work'
+              : experienceVersion === 'v3'
+                ? 'Global Home'
+                : 'Workspaces',
+        screen: (experienceVersion === 'v5'
+          ? 'v5-home'
+          : experienceVersion === 'v4'
+            ? 'v4-home'
+            : experienceVersion === 'v3'
+              ? 'v3-home'
+              : 'vendor-workspace') as MobileScreenId,
+        module: (experienceVersion === 'v1' ? activeModule : 'home') as PrimaryModule,
         icon: <Building2 style={iconSx} strokeWidth={1.85} />,
       },
       {
@@ -472,7 +580,7 @@ export const MobileShell: React.FC<MobileShellProps> = ({
         icon: <User style={iconSx} strokeWidth={1.85} />,
       },
     ];
-  }, [activeModule, activeScreen, experienceVersion, otgModuleFlags, permissions]);
+  }, [activeModule, activeScreen, experienceVersion, isModuleFirst, otgModuleFlags, permissions]);
 
   const drawerItems: Array<{
     section: string;
@@ -482,7 +590,7 @@ export const MobileShell: React.FC<MobileShellProps> = ({
     icon: React.ReactNode;
     meta?: string;
   }> = [
-    ...(activeAccount
+    ...(activeAccount && !isModuleFirst
       ? [
           {
             section: 'Workspaces & Accounts',
@@ -497,11 +605,22 @@ export const MobileShell: React.FC<MobileShellProps> = ({
     {
       section: 'Workspaces & Accounts',
       label:
-        experienceVersion === 'v2'
-          ? 'Unified Multi-Account Home'
-          : 'Your Workspaces (Switch Account)',
-      screen: experienceVersion === 'v2' ? 'v2-home' : 'vendor-workspace',
-      module: experienceVersion === 'v2' ? 'home' : activeModule,
+        experienceVersion === 'v5'
+          ? 'Procurement Control Center'
+          : experienceVersion === 'v4'
+            ? 'My Work Smart Home'
+            : experienceVersion === 'v3'
+              ? 'Global Overview Home'
+              : 'Your Workspaces (Switch Account)',
+      screen:
+        experienceVersion === 'v5'
+          ? 'v5-home'
+          : experienceVersion === 'v4'
+            ? 'v4-home'
+            : experienceVersion === 'v3'
+              ? 'v3-home'
+              : 'vendor-workspace',
+      module: experienceVersion === 'v1' ? activeModule : 'home',
       icon: <Building2 style={smallIconSx} />,
       meta: `${accounts.length} linked vendor accounts`,
     },
@@ -641,9 +760,15 @@ export const MobileShell: React.FC<MobileShellProps> = ({
 
   const moduleLabel =
     activeModule === 'home'
-      ? experienceVersion === 'v1'
-        ? 'Workspace Dashboard'
-        : 'Unified Dashboard'
+      ? experienceVersion === 'v5'
+        ? 'Control Center'
+        : experienceVersion === 'v4'
+          ? 'Smart Workspace'
+          : experienceVersion === 'v3'
+            ? 'Global Overview'
+            : experienceVersion === 'v1'
+              ? 'Workspace Dashboard'
+              : 'Unified Dashboard'
       : activeModule === 'esourcing'
         ? 'E-Sourcing'
         : activeModule === 'otg'
@@ -788,21 +913,25 @@ export const MobileShell: React.FC<MobileShellProps> = ({
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
               <Box sx={{ minWidth: 0 }}>
                 <Typography variant="caption" color="text.secondary">
-                  Active Workspace
+                  {isModuleFirst ? 'Account Context' : 'Active Workspace'}
                 </Typography>
                 <Typography variant="body2" sx={{ fontWeight: 600, mt: 0.25 }} noWrap>
-                  {activeAccount
-                    ? `${activeAccount.buyerOrgName} · ${activeAccount.accountId}`
-                    : 'No workspace selected'}
+                  {isModuleFirst
+                    ? `Module-first across ${accounts.length} accounts`
+                    : activeAccount
+                      ? `${activeAccount.buyerOrgName} · ${activeAccount.accountId}`
+                      : 'No workspace selected'}
                 </Typography>
               </Box>
-              <Button
-                size="small"
-                onClick={onOpenSwitcher}
-                sx={{ minHeight: 40, fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0 }}
-              >
-                Switch
-              </Button>
+              {!isModuleFirst && (
+                <Button
+                  size="small"
+                  onClick={onOpenSwitcher}
+                  sx={{ minHeight: 40, fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0 }}
+                >
+                  Switch
+                </Button>
+              )}
             </Box>
             <Divider sx={{ my: 1.5 }} />
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
@@ -982,7 +1111,8 @@ export const MobileShell: React.FC<MobileShellProps> = ({
               sx={{
                 width: 48,
                 height: 48,
-                bgcolor: '#1F3965',
+                bgcolor: isUnifiedSurface ? 'primary.main' : '#1F3965',
+                color: '#ffffff',
                 fontWeight: 700,
                 fontSize: '1rem',
                 borderRadius: '10px',
@@ -1004,29 +1134,40 @@ export const MobileShell: React.FC<MobileShellProps> = ({
 
           <Paper sx={cardSx}>
             <List disablePadding>
-              <ListItemButton onClick={onOpenSwitcher} sx={{ minHeight: 54, px: 2 }}>
-                <ListItemIcon sx={{ minWidth: 36 }}>
-                  <ArrowRightLeft style={smallIconSx} />
-                </ListItemIcon>
-                <ListItemText
-                  primary="Switch Active Workspace"
-                  secondary={
-                    activeAccount
-                      ? `${activeAccount.buyerOrgName} · ${activeAccount.plantLocation}`
-                      : 'Choose vendor workspace'
-                  }
-                  slotProps={{
-                    primary: { variant: 'body2', sx: { fontWeight: 600 } },
-                    secondary: { variant: 'caption' },
-                  }}
-                />
-                <ChevronRight style={{ width: 16, height: 16, opacity: 0.5 }} />
-              </ListItemButton>
-              <Divider />
+              {!isModuleFirst && (
+                <>
+                  <ListItemButton onClick={onOpenSwitcher} sx={{ minHeight: 54, px: 2 }}>
+                    <ListItemIcon sx={{ minWidth: 36 }}>
+                      <ArrowRightLeft style={smallIconSx} />
+                    </ListItemIcon>
+                    <ListItemText
+                      primary="Switch Active Workspace"
+                      secondary={
+                        activeAccount
+                          ? `${activeAccount.buyerOrgName} · ${activeAccount.plantLocation}`
+                          : 'Choose vendor workspace'
+                      }
+                      slotProps={{
+                        primary: { variant: 'body2', sx: { fontWeight: 600 } },
+                        secondary: { variant: 'caption' },
+                      }}
+                    />
+                    <ChevronRight style={{ width: 16, height: 16, opacity: 0.5 }} />
+                  </ListItemButton>
+                  <Divider />
+                </>
+              )}
               <ListItemButton
                 onClick={() =>
                   handleSelectScreen(
-                    experienceVersion === 'v2' ? 'v2-home' : 'vendor-workspace'
+                    experienceVersion === 'v5'
+                      ? 'v5-home'
+                      : experienceVersion === 'v4'
+                        ? 'v4-home'
+                        : experienceVersion === 'v3'
+                          ? 'v3-home'
+                          : 'vendor-workspace',
+                    experienceVersion === 'v1' ? activeModule : 'home'
                   )
                 }
                 sx={{ minHeight: 52, px: 2 }}
@@ -1036,9 +1177,23 @@ export const MobileShell: React.FC<MobileShellProps> = ({
                 </ListItemIcon>
                 <ListItemText
                   primary={
-                    experienceVersion === 'v2' ? 'Unified Multi-Account Home' : 'Your Workspaces'
+                    experienceVersion === 'v5'
+                      ? 'Procurement Control Center'
+                      : experienceVersion === 'v4'
+                        ? 'My Work Smart Home'
+                        : experienceVersion === 'v3'
+                          ? 'Global Overview Home'
+                          : 'Your Workspaces'
                   }
-                  secondary={`Browse all ${accounts.length} linked accounts`}
+                  secondary={
+                    experienceVersion === 'v5'
+                      ? `${accounts.length} linked accounts · Stage & status flow`
+                      : experienceVersion === 'v4'
+                        ? `${accounts.length} linked accounts · Action-first`
+                        : experienceVersion === 'v3'
+                          ? `${accounts.length} linked accounts · Module-first`
+                          : `Browse all ${accounts.length} linked accounts`
+                  }
                   slotProps={{
                     primary: { variant: 'body2', sx: { fontWeight: 500 } },
                     secondary: { variant: 'caption' },
@@ -1047,27 +1202,59 @@ export const MobileShell: React.FC<MobileShellProps> = ({
                 <ChevronRight style={{ width: 16, height: 16, opacity: 0.5 }} />
               </ListItemButton>
               <Divider />
-              <ListItemButton
-                onClick={() =>
-                  onToggleExperienceVersion(experienceVersion === 'v2' ? 'v1' : 'v2')
-                }
-                sx={{ minHeight: 52, px: 2 }}
-              >
-                <ListItemIcon sx={{ minWidth: 36 }}>
-                  <LayoutGrid style={smallIconSx} />
-                </ListItemIcon>
-                <ListItemText
-                  primary={
-                    experienceVersion === 'v2'
-                      ? 'Switch to Version 1 (Workspaces)'
-                      : 'Switch to Version 2 (Unified Dashboard)'
-                  }
-                  slotProps={{ primary: { variant: 'body2', sx: { fontWeight: 500 } } }}
-                />
-                <Typography variant="caption" color="primary.main" sx={{ fontWeight: 700 }}>
-                  {experienceVersion.toUpperCase()}
-                </Typography>
-              </ListItemButton>
+              <Box sx={{ px: 2, py: 1.5, display: 'flex', flexDirection: 'column', gap: 1 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                    Experience Version
+                  </Typography>
+                  <Typography variant="caption" color="primary.main" sx={{ fontWeight: 700 }}>
+                    {experienceVersion.toUpperCase()}
+                  </Typography>
+                </Box>
+                <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 0.75 }}>
+                  {(
+                    [
+                      { id: 'v1' as const, label: 'Version 1' },
+                      { id: 'v3' as const, label: 'Version 3' },
+                      { id: 'v4' as const, label: 'Version 4' },
+                      { id: 'v5' as const, label: 'Version 5' },
+                      { id: 'v6' as const, label: 'Version 6' },
+                      { id: 'v7' as const, label: 'Version 7' },
+                    ]
+                  ).map((ver) => (
+                    <Button
+                      key={ver.id}
+                      type="button"
+                      size="small"
+                      onClick={() => onToggleExperienceVersion(ver.id)}
+                      sx={{
+                        minHeight: 36,
+                        borderRadius: '8px',
+                        fontSize: 11,
+                        fontWeight: 600,
+                        textTransform: 'none',
+                        border: '1px solid',
+                        ...(experienceVersion === ver.id
+                          ? {
+                              bgcolor: isUnifiedSurface ? 'primary.main' : '#1F3965',
+                              color: '#fff',
+                              borderColor: isUnifiedSurface ? 'primary.main' : '#1F3965',
+                              '&:hover': {
+                                bgcolor: isUnifiedSurface ? 'primary.dark' : '#1F3965',
+                              },
+                            }
+                          : {
+                              bgcolor: 'background.paper',
+                              color: 'text.secondary',
+                              borderColor: MOBILE_BORDER,
+                            }),
+                      }}
+                    >
+                      {ver.label}
+                    </Button>
+                  ))}
+                </Box>
+              </Box>
               <Divider />
               <ListItemButton onClick={onToggleMobileDark} sx={{ minHeight: 52, px: 2 }}>
                 <ListItemIcon sx={{ minWidth: 36 }}>
@@ -1137,7 +1324,10 @@ export const MobileShell: React.FC<MobileShellProps> = ({
     permissions.orderToGrn && (activeModule === 'otg' || activeScreen.startsWith('otg-'));
 
   return (
-    <VendxMuiProvider darkMode={mobileDark}>
+    <VendxMuiProvider
+      darkMode={mobileDark}
+      variant={isUnifiedSurface ? 'v4' : 'canonical'}
+    >
       <MobileChromeProvider value={chromeApi}>
         <Box
           className={mobileDark ? 'dark' : undefined}
@@ -1188,6 +1378,31 @@ export const MobileShell: React.FC<MobileShellProps> = ({
                     >
                       <ChevronLeft style={{ width: 20, height: 20 }} />
                     </IconButton>
+                  ) : isUnifiedSurface ? (
+                    <Button
+                      type="button"
+                      onClick={() => handleSelectScreen('more-drawer')}
+                      aria-label="Open module directory"
+                      className="vendx-press"
+                      sx={{
+                        minWidth: 0,
+                        px: 1,
+                        py: 0.5,
+                        mr: 0.5,
+                        borderRadius: '6px',
+                        bgcolor: 'primary.main',
+                        color: '#ffffff',
+                        fontSize: 11,
+                        fontWeight: 800,
+                        letterSpacing: '-0.02em',
+                        lineHeight: 1.2,
+                        textTransform: 'none',
+                        flexShrink: 0,
+                        '&:hover': { bgcolor: 'primary.dark' },
+                      }}
+                    >
+                      VENDX
+                    </Button>
                   ) : (
                     <IconButton
                       onClick={() => handleSelectScreen('more-drawer')}
@@ -1229,9 +1444,9 @@ export const MobileShell: React.FC<MobileShellProps> = ({
                   </Box>
                 </Box>
 
-                {/* Right: Account Switcher Trigger + User Avatar */}
+                {/* Right: Account Switcher Trigger (V1/V2 only) + User Avatar */}
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
-                  {activeAccount && (
+                  {activeAccount && !isModuleFirst && (
                     <Button
                       type="button"
                       onClick={onOpenSwitcher}
@@ -1287,6 +1502,28 @@ export const MobileShell: React.FC<MobileShellProps> = ({
                     </Button>
                   )}
 
+                  {isUnifiedSurface && (
+                    <IconButton
+                      onClick={onToggleMobileDark}
+                      className="vendx-press"
+                      aria-label={mobileDark ? 'Switch to light theme' : 'Switch to dark theme'}
+                      sx={{
+                        width: 36,
+                        height: 36,
+                        borderRadius: '8px',
+                        border: '1px solid',
+                        borderColor: MOBILE_BORDER,
+                        color: 'text.secondary',
+                      }}
+                    >
+                      {mobileDark ? (
+                        <Sun style={{ width: 16, height: 16 }} />
+                      ) : (
+                        <Moon style={{ width: 16, height: 16 }} />
+                      )}
+                    </IconButton>
+                  )}
+
                   <IconButton
                     onClick={() => handleSelectScreen('account-profile')}
                     className="vendx-press"
@@ -1295,9 +1532,9 @@ export const MobileShell: React.FC<MobileShellProps> = ({
                   >
                     <Avatar
                       sx={{
-                        width: 28,
-                        height: 28,
-                        bgcolor: '#1F3965',
+                        width: isUnifiedSurface ? 32 : 28,
+                        height: isUnifiedSurface ? 32 : 28,
+                        bgcolor: isUnifiedSurface ? 'primary.main' : '#1F3965',
                         color: '#ffffff',
                         fontSize: 11,
                         fontWeight: 700,
@@ -1608,9 +1845,11 @@ export const MobileShell: React.FC<MobileShellProps> = ({
             )}
           </Box>
 
-          {/* Version 2 Permission-Aware Fixed Bottom Navigation */}
-          {experienceVersion === 'v2' && (
+          {/* Version 3, Version 4 & Version 5 Permission-Aware Fixed Bottom Navigation */}
+          {isModuleFirst && (
             <PermissionAwareNavigation
+              experienceVersion={experienceVersion}
+              v3ModuleAccess={v3ModuleAccess}
               activeAccount={activeAccount}
               activeScreen={activeScreen}
               activeModule={activeModule}
@@ -1621,28 +1860,16 @@ export const MobileShell: React.FC<MobileShellProps> = ({
           )}
 
           {/* Account Switcher Bottom Sheet confined cleanly within the 430px phone container */}
-          {accountSwitcherOpen && (
-            experienceVersion === 'v2' ? (
-              <AccountSwitcherBottomSheet
-                open={accountSwitcherOpen}
-                accounts={accounts}
-                activeAccountId={activeAccount?.id ?? null}
-                switchingAccountId={switchingAccountId}
-                onSelectAccount={onSelectAccount}
-                onGoHome={() => handleSelectScreen('v2-home', 'home')}
-                onClose={onCloseSwitcher}
-              />
-            ) : activeAccount ? (
-              <AccountSwitcherSheet
-                platform="ios"
-                accounts={accounts}
-                activeAccountId={activeAccount.id}
-                switchingAccountId={switchingAccountId}
-                onSelectAccount={onSelectAccount}
-                onOpenAllWorkspaces={() => handleSelectScreen('vendor-workspace')}
-                onClose={onCloseSwitcher}
-              />
-            ) : null
+          {accountSwitcherOpen && activeAccount && (
+            <AccountSwitcherSheet
+              platform="ios"
+              accounts={accounts}
+              activeAccountId={activeAccount.id}
+              switchingAccountId={switchingAccountId}
+              onSelectAccount={onSelectAccount}
+              onOpenAllWorkspaces={() => handleSelectScreen('vendor-workspace')}
+              onClose={onCloseSwitcher}
+            />
           )}
 
           {/* Account Switching Feedback Overlay */}

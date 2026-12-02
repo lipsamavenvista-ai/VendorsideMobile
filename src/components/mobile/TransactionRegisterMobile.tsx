@@ -89,6 +89,12 @@ interface TransactionRegisterMobileProps {
   onSwitchToPreview: () => void;
   onSyncLive?: () => Promise<void>;
   isSyncingLive?: boolean;
+  topToolbarSlot?: React.ReactNode;
+  showOriginAccount?: boolean;
+  unifiedSurface?: boolean;
+  unavailableState?: { title: string; message: string; badge?: string } | null;
+  onSubmitQuotationAction?: (rec: TransactionRecord, quoteRef: string) => void;
+  onSubmitRegretAction?: (rec: TransactionRecord, justification: string) => void;
 }
 
 const DEFAULT_FILTERS: TransactionFilters = {
@@ -186,9 +192,16 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
   onSwitchToPreview,
   onSyncLive,
   isSyncingLive = false,
+  topToolbarSlot,
+  showOriginAccount = false,
+  unifiedSurface = false,
+  unavailableState = null,
+  onSubmitQuotationAction,
+  onSubmitRegretAction,
 }) => {
   const [filters, setFilters] = useState<TransactionFilters>(DEFAULT_FILTERS);
   const [draftFilters, setDraftFilters] = useState<TransactionFilters>(DEFAULT_FILTERS);
+  const [selectedPlant, setSelectedPlant] = useState<string>('All');
   const [searchPopoverOpen, setSearchPopoverOpen] = useState(false);
   const [draftItemNameCode, setDraftItemNameCode] = useState('');
   const [sortField, setSortField] = useState<TransactionSortField>('rfqDate');
@@ -375,6 +388,7 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
       });
     }
 
+    onSubmitQuotationAction?.(quotationModalRecord, finalRef);
     onNotify(`Quotation ${finalRef} submitted for ${quotationModalRecord.rfqNo}`);
     setQuotationModalRecord(null);
   };
@@ -382,6 +396,7 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
   const handleConfirmRegret = () => {
     if (!regretModalRecord) return;
     const rfqId = regretModalRecord.id;
+    const justification = regretRemarks ? `${regretReason}: ${regretRemarks}` : regretReason;
 
     setLocalRecords((prev) =>
       prev.map((r) =>
@@ -389,7 +404,7 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
           ? {
               ...r,
               lastAction: 'Regretted',
-              quotationJustification: regretRemarks ? `${regretReason}: ${regretRemarks}` : regretReason,
+              quotationJustification: justification,
             }
           : r
       )
@@ -399,10 +414,11 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
       onSelectRecord({
         ...selectedRecord,
         lastAction: 'Regretted',
-        quotationJustification: regretRemarks ? `${regretReason}: ${regretRemarks}` : regretReason,
+        quotationJustification: justification,
       });
     }
 
+    onSubmitRegretAction?.(regretModalRecord, justification);
     onNotify(`Regret submitted for ${regretModalRecord.rfqNo}`);
     setRegretModalRecord(null);
   };
@@ -477,6 +493,21 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
     return Number(`${parts[2]}${parts[1]}${parts[0]}`) || 0;
   };
 
+  const plantOptions = useMemo(() => {
+    const set = new Set<string>();
+    for (const r of localRecords) {
+      const label = r.originPlant || r.destinationName;
+      if (label) set.add(label);
+    }
+    return ['All', ...Array.from(set)];
+  }, [localRecords]);
+
+  useEffect(() => {
+    if (selectedPlant !== 'All' && !plantOptions.includes(selectedPlant)) {
+      setSelectedPlant('All');
+    }
+  }, [plantOptions, selectedPlant]);
+
   const filteredRecords = useMemo(() => {
     const base = datasetMode === 'captured' ? [] : localRecords;
     const q = filters.search.trim().toLowerCase();
@@ -490,9 +521,14 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
         const catText = `${r.categoryName ?? ''} ${r.categoryCode ?? ''}`;
         const flagsText = (r.rfqVariantFlags ?? []).join(' ');
 
+        if (selectedPlant !== 'All') {
+          const recPlant = r.originPlant || r.destinationName;
+          if (recPlant !== selectedPlant) return false;
+        }
+
         if (q) {
           const hay =
-            `${r.rfqNo} ${r.groupRfqNo} ${r.transactionStatus} ${r.lastAction} ${r.destinationName} ${r.destinationCode} ${r.quotationRefNo} ${catText} ${flagsText} ${itemsText}`.toLowerCase();
+            `${r.rfqNo} ${r.groupRfqNo} ${r.transactionStatus} ${r.lastAction} ${r.destinationName} ${r.destinationCode} ${r.quotationRefNo} ${catText} ${flagsText} ${itemsText} ${r.originBuyerName ?? ''} ${r.originAccountCode ?? ''}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         if (
@@ -563,7 +599,7 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
         const cmp = String(a[sortField]).localeCompare(String(b[sortField]));
         return sortDir === 'asc' ? cmp : -cmp;
       });
-  }, [datasetMode, localRecords, filters, sortField, sortDir]);
+  }, [datasetMode, localRecords, filters, sortField, sortDir, selectedPlant]);
 
   const statusToneSx = (status: TransactionRecord['transactionStatus']): SxProps<Theme> => {
     switch (status) {
@@ -791,7 +827,7 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
                     sx={{
                       fontSize: 10,
                       fontWeight: 700,
-                      color: (t) => (t.palette.mode === 'dark' ? '#60a5fa' : '#2563eb'),
+                      color: (t) => (t.palette.mode === 'dark' ? 'primary.light' : 'primary.main'),
                       textTransform: 'uppercase',
                       letterSpacing: '0.05em',
                     }}
@@ -822,6 +858,9 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
                       mt: 0.25,
                     }}
                   >
+                    {showOriginAccount && quotationModalRecord.originBuyerName
+                      ? `${quotationModalRecord.originBuyerName} (${quotationModalRecord.originAccountCode}) · `
+                      : ''}
                     {quotationModalRecord.destinationName} · Due {quotationModalRecord.validityDate}
                   </Typography>
                 </Box>
@@ -914,7 +953,7 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
                               sx={{
                                 fontWeight: 700,
                                 fontSize: 14,
-                                color: (t) => (t.palette.mode === 'dark' ? '#60a5fa' : '#1d4ed8'),
+                                color: (t) => (t.palette.mode === 'dark' ? 'primary.light' : 'primary.main'),
                               }}
                             >
                               ₹{' '}
@@ -1130,7 +1169,9 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
                       }}
                     >
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
-                        <FileUp style={{ width: 16, height: 16, color: '#2563eb', flexShrink: 0 }} />
+                        <Box component="span" sx={{ color: (t) => (t.palette.mode === 'dark' ? 'primary.light' : 'primary.main'), display: 'inline-flex', flexShrink: 0 }}>
+                          <FileUp style={{ width: 16, height: 16 }} />
+                        </Box>
                         <Typography
                           sx={{
                             overflow: 'hidden',
@@ -1156,7 +1197,7 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
                           flexShrink: 0,
                           fontSize: 11,
                           fontWeight: 600,
-                          color: (t) => (t.palette.mode === 'dark' ? '#60a5fa' : '#2563eb'),
+                          color: (t) => (t.palette.mode === 'dark' ? 'primary.light' : 'primary.main'),
                           textTransform: 'none',
                         }}
                       >
@@ -1375,7 +1416,9 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
               />
               <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <ShieldCheck style={{ width: 16, height: 16, color: '#2563eb' }} />
+                  <Box component="span" sx={{ color: (t) => (t.palette.mode === 'dark' ? 'primary.light' : 'primary.main'), display: 'inline-flex', flexShrink: 0 }}>
+                    <ShieldCheck style={{ width: 16, height: 16 }} />
+                  </Box>
                   <Typography component="h3" sx={{ fontSize: 14, fontWeight: 700, color: 'text.primary' }}>
                     Terms & Conditions
                   </Typography>
@@ -1664,6 +1707,22 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
                   <Box component="span" sx={{ color: 'text.disabled', mx: 0.75 }}>·</Box>
                   {rfqForm.categoryCode}
                 </Typography>
+                {showOriginAccount && selectedRecord.originBuyerName && (
+                  <Typography
+                    sx={{
+                      fontSize: 11,
+                      fontWeight: 600,
+                      color: 'primary.main',
+                      mt: 0.35,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {selectedRecord.originBuyerName} · {selectedRecord.originAccountCode}
+                    {selectedRecord.originPlant ? ` · ${selectedRecord.originPlant}` : ''}
+                  </Typography>
+                )}
               </Box>
 
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexShrink: 0 }}>
@@ -2260,7 +2319,9 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
                           <tr key={item.id}>
                             <td style={{ fontWeight: 500 }}>
                               <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
-                                <Paperclip style={{ width: 14, height: 14, color: '#096bef' }} />
+                                <Box component="span" sx={{ color: (t) => (t.palette.mode === 'dark' ? 'primary.light' : 'primary.main'), display: 'inline-flex', flexShrink: 0 }}>
+                                  <Paperclip style={{ width: 14, height: 14 }} />
+                                </Box>
                                 <Box
                                   component="span"
                                   className="tabular-nums"
@@ -2483,7 +2544,7 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
                           sx={{
                             fontSize: 12,
                             fontWeight: 600,
-                            color: (t) => (t.palette.mode === 'dark' ? '#60a5fa' : '#2563eb'),
+                            color: (t) => (t.palette.mode === 'dark' ? 'primary.light' : 'primary.main'),
                           }}
                         >
                           {entry.eventTag}
@@ -2519,8 +2580,9 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
 
   return (
     <Box sx={{ position: 'relative', flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, bgcolor: 'background.default' }}>
-      <Box sx={mobileToolbarSx}>
+      <Box sx={unifiedSurface ? { ...mobileToolbarSx, bgcolor: 'background.paper' } : mobileToolbarSx}>
         <Stack spacing={1.25}>
+          {topToolbarSlot}
           <Box sx={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 1 }}>
             <Box sx={{ position: 'relative', flex: 1 }}>
               <Search
@@ -2589,7 +2651,7 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
                   minHeight: 36,
                   borderRadius: '8px',
                   color: filters.itemNameCode
-                    ? (t) => (t.palette.mode === 'dark' ? '#60a5fa' : '#1d4ed8')
+                    ? (t) => (t.palette.mode === 'dark' ? 'primary.light' : 'primary.main')
                     : 'text.secondary',
                   bgcolor: filters.itemNameCode
                     ? (t) => (t.palette.mode === 'dark' ? 'rgba(23,37,84,0.6)' : '#eff6ff')
@@ -2672,7 +2734,7 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
                         borderColor: (t) => (t.palette.mode === 'dark' ? '#334155' : '#e2e8f0'),
                         fontSize: 12,
                         fontWeight: 600,
-                        color: (t) => (t.palette.mode === 'dark' ? '#60a5fa' : '#1d4ed8'),
+                        color: (t) => (t.palette.mode === 'dark' ? 'primary.light' : 'primary.main'),
                       }}
                     >
                       RESET
@@ -2827,7 +2889,7 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
                   color: isUpdatedNow
                     ? (t) => (t.palette.mode === 'dark' ? '#34d399' : '#047857')
                     : isSyncingNow || isArmed
-                      ? (t) => (t.palette.mode === 'dark' ? '#60a5fa' : '#1d4ed8')
+                      ? (t) => (t.palette.mode === 'dark' ? 'primary.light' : 'primary.main')
                       : 'text.secondary',
                 }}
               >
@@ -2904,6 +2966,41 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
         >
         {refreshPhase === 'syncing' || isSyncingLive ? (
           <TransactionRegisterSkeleton count={5} />
+        ) : unavailableState ? (
+          <Paper
+            variant="outlined"
+            sx={{
+              bgcolor: 'background.paper',
+              borderColor: MOBILE_BORDER,
+              borderRadius: '16px',
+              p: 3,
+              textAlign: 'center',
+              my: 2,
+            }}
+          >
+            <Stack spacing={1.25} alignItems="center">
+              <Box
+                sx={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: '14px',
+                  bgcolor: (t) => (t.palette.mode === 'dark' ? '#1e293b' : '#f1f5f9'),
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: 'warning.main',
+                }}
+              >
+                <AlertCircle style={{ width: 20, height: 20 }} />
+              </Box>
+              <Box>
+                <Typography sx={{ fontSize: 14, fontWeight: 700 }}>{unavailableState.title}</Typography>
+                <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.6, mt: 0.5 }}>
+                  {unavailableState.message}
+                </Typography>
+              </Box>
+            </Stack>
+          </Paper>
         ) : filteredRecords.length === 0 ? (
           <Paper
             variant="outlined"
@@ -2953,7 +3050,10 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
                 <Button
                   type="button"
                   fullWidth
-                  onClick={() => setFilters(DEFAULT_FILTERS)}
+                  onClick={() => {
+                    setFilters(DEFAULT_FILTERS);
+                    setSelectedPlant('All');
+                  }}
                   variant="contained"
                   sx={{ ...mobilePrimaryBtnSx, minHeight: 44, borderRadius: '12px' }}
                 >
@@ -3159,6 +3259,27 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
                   }}
                 >
                   <Stack spacing={0.5}>
+                    {showOriginAccount && rec.originBuyerName && (
+                      <Box
+                        sx={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 0.75,
+                          fontSize: 11,
+                          fontWeight: 600,
+                          color: 'primary.main',
+                        }}
+                      >
+                        <Building2 style={{ width: 12, height: 12, flexShrink: 0 }} />
+                        <Typography
+                          component="span"
+                          noWrap
+                          sx={{ fontSize: 11, fontWeight: 600, color: 'primary.main' }}
+                        >
+                          {rec.originBuyerName} · {rec.originAccountCode}
+                        </Typography>
+                      </Box>
+                    )}
                     {showDestination && (
                       <Box
                         sx={{
@@ -3451,7 +3572,7 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
                           justifyContent: 'space-between',
                           textTransform: 'none',
                           ...(draftFilters.itemizeOnly
-                            ? { bgcolor: '#1d4ed8', color: '#fff', borderColor: '#1d4ed8' }
+                            ? { bgcolor: 'primary.main', color: '#fff', borderColor: 'primary.main' }
                             : {
                                 bgcolor: (t) => (t.palette.mode === 'dark' ? '#1e293b' : '#f8fafc'),
                                 borderColor: (t) => (t.palette.mode === 'dark' ? '#334155' : '#e2e8f0'),
@@ -3631,7 +3752,7 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
                       >
                         <Box component="span" sx={{ fontWeight: 500 }}>{opt.label}</Box>
                         {sortField === opt.field && (
-                          <Box component="span" sx={{ fontSize: 12, fontWeight: 600, color: (t) => (t.palette.mode === 'dark' ? '#60a5fa' : '#1d4ed8') }}>
+                          <Box component="span" sx={{ fontSize: 12, fontWeight: 600, color: (t) => (t.palette.mode === 'dark' ? 'primary.light' : 'primary.main') }}>
                             {sortDir === 'asc' ? 'Ascending' : 'Descending'}
                           </Box>
                         )}
@@ -3657,7 +3778,7 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
                             fontSize: 12,
                             fontWeight: 600,
                             ...(rowsPerPage === size
-                              ? { bgcolor: '#1d4ed8', color: '#fff', borderColor: '#1d4ed8' }
+                              ? { bgcolor: 'primary.main', color: '#fff', borderColor: 'primary.main' }
                               : { borderColor: MOBILE_BORDER, color: 'text.primary' }),
                           }}
                         >
@@ -3707,7 +3828,7 @@ export const TransactionRegisterMobile: React.FC<TransactionRegisterMobileProps>
                             alignItems: 'center',
                             justifyContent: 'center',
                             ...(checked
-                              ? { bgcolor: '#1d4ed8', borderColor: '#1d4ed8', color: '#fff' }
+                              ? { bgcolor: 'primary.main', borderColor: 'primary.main', color: '#fff' }
                               : { borderColor: (t) => (t.palette.mode === 'dark' ? '#334155' : '#cbd5e1') }),
                           }}
                         >

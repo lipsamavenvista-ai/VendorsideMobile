@@ -241,7 +241,9 @@ export const CreateAsnSheet: React.FC<CreateAsnSheetProps> = ({
       <Paper className="vendx-sheet-up" elevation={0} sx={{ ...sheetSx, maxHeight: '88%' }}>
         <Box sx={headerSx}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
-            <Truck style={{ ...iconSm, color: '#1d4ed8', flexShrink: 0 }} />
+            <Box sx={{ color: 'primary.main', display: 'inline-flex', flexShrink: 0 }}>
+              <Truck style={iconSm} />
+            </Box>
             <Box sx={{ minWidth: 0 }}>
               <Typography variant="body2" sx={{ fontWeight: 700 }} noWrap>
                 {invoiceRegisterEnabled ? 'Create ASN / Invoice' : 'Create ASN'}
@@ -416,7 +418,9 @@ export const CreateAsnSheet: React.FC<CreateAsnSheetProps> = ({
                     overflow: 'hidden',
                   }}
                 >
-                  <FileUp style={{ ...iconXs, color: '#1d4ed8', flexShrink: 0 }} />
+                  <Box component="span" sx={{ color: 'primary.main', display: 'inline-flex', flexShrink: 0 }}>
+                    <FileUp style={iconXs} />
+                  </Box>
                   <Typography component="span" noWrap sx={{ fontSize: 11, fontWeight: 500 }}>
                     {pdfFileName}
                   </Typography>
@@ -442,7 +446,9 @@ export const CreateAsnSheet: React.FC<CreateAsnSheetProps> = ({
                     overflow: 'hidden',
                   }}
                 >
-                  <Camera style={{ ...iconXs, color: '#1d4ed8', flexShrink: 0 }} />
+                  <Box component="span" sx={{ color: 'primary.main', display: 'inline-flex', flexShrink: 0 }}>
+                    <Camera style={iconXs} />
+                  </Box>
                   <Typography component="span" noWrap sx={{ fontSize: 11, fontWeight: 500 }}>
                     {supportingFileName}
                   </Typography>
@@ -523,7 +529,9 @@ export const RaiseInspectionSheet: React.FC<RaiseInspectionSheetProps> = ({
       <Paper className="vendx-sheet-up" elevation={0} sx={{ ...sheetSx, maxHeight: '84%' }}>
         <Box sx={headerSx}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <ClipboardCheck style={{ ...iconSm, color: '#1d4ed8' }} />
+            <Box sx={{ color: 'primary.main', display: 'inline-flex', flexShrink: 0 }}>
+              <ClipboardCheck style={iconSm} />
+            </Box>
             <Typography variant="body2" sx={{ fontWeight: 700 }}>
               {defaultType} Request
             </Typography>
