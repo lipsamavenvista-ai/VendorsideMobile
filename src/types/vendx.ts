@@ -4,20 +4,17 @@ export type MobilePlatform = 'ios' | 'android';
 
 export type DatasetMode = 'captured' | 'preview';
 
-export type AppExperienceVersion = 'v1' | 'v3' | 'v4' | 'v5' | 'v6' | 'v7';
+export type AppExperienceVersion = 'v1' | 'v3' | 'v4' | 'v5' | 'v7';
 
 export type PrimaryModule = 'home' | 'esourcing' | 'otg' | 'auction';
 
 export type MobileScreenId =
+  | 'v2-account-dashboard'
   | 'v3-home'
   | 'v4-home'
   | 'v4-otg'
   | 'v5-home'
   | 'v5-otg'
-  | 'v6-home'
-  | 'v6-otg'
-  | 'v6-register'
-  | 'v6-auction'
   | 'v7-home'
   | 'v7-register'
   | 'v7-otg'

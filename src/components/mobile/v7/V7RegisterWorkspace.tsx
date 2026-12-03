@@ -3,11 +3,8 @@ import {
   CheckCircle2,
   ChevronRight,
   FileSpreadsheet,
-  Moon,
-  RefreshCw,
   Search,
   Send,
-  Sun,
   X,
 } from 'lucide-react';
 import { useAccountContext } from '../../../context/AccountContext';
@@ -15,6 +12,8 @@ import { TransactionRecord } from '../../../types/vendx';
 import { useReportOverlayOpen } from '../MobileChromeContext';
 import { AccountFilter } from '../v3/AccountFilter';
 import { V6StatusTone, V6TransactionRow } from '../v6/V6TransactionRow';
+import { ContextualSecondaryNavigation } from './ContextualSecondaryNavigation';
+import { WorkspaceHeader } from './WorkspaceHeader';
 
 interface V7RegisterWorkspaceProps {
   mobileDark: boolean;
@@ -142,83 +141,34 @@ export const V7RegisterWorkspace: React.FC<V7RegisterWorkspaceProps> = ({
 
   return (
     <div className="flex-1 flex flex-col min-h-0 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-      {/* Header */}
-      <header className="shrink-0 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="font-extrabold text-[13px] tracking-tight text-[#1F3965] dark:text-blue-400">
-              VENDX
-            </span>
-            <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">|</span>
-            <div className="min-w-0">
-              <h1 className="text-sm font-bold text-slate-900 dark:text-slate-50 tracking-tight leading-none truncate">
-                Register Workspace
-              </h1>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight mt-0.5">
-                {counts.all} Total RFQs
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => void refreshAllBundles()}
-              disabled={isRefreshing}
-              aria-label="Refresh Register"
-              className="p-1.5 rounded text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition-colors"
-            >
-              <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-blue-600' : ''}`} />
-            </button>
-            <button
-              type="button"
-              onClick={onToggleMobileDark}
-              aria-label="Toggle theme"
-              className="p-1.5 rounded text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition-colors"
-            >
-              {mobileDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
-          </div>
-        </div>
-
-        {/* Account Filter */}
-        <div>
-          <AccountFilter
-            value={registerFilter}
-            onChange={(accId) => setModuleFilter('register', accId)}
-            moduleScope="eSourcing"
-            compact
-            fullWidth
-          />
-        </div>
-
-        {/* Contextual Secondary Navigation (Horizontally Scrollable) */}
-        <div className="flex items-center gap-1.5 overflow-x-auto thin-scrollbar pb-1 -mx-4 px-4 border-b border-slate-200 dark:border-slate-800">
-          {[
-            { id: 'all' as const, label: `All (${counts.all})` },
-            { id: 'ongoing' as const, label: `Ongoing (${counts.ongoing})` },
-            { id: 'closed' as const, label: `Closed (${counts.closed})` },
-            { id: 'expired' as const, label: `Expired (${counts.expired})` },
-            { id: 'quotations' as const, label: `Quotations (${counts.quotations})` },
-          ].map((tab) => {
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`px-3 py-1.5 text-[12px] font-semibold whitespace-nowrap rounded-lg transition-colors shrink-0 ${
-                  isActive
-                    ? 'bg-[#1F3965] text-white dark:bg-blue-600'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-      </header>
+      <WorkspaceHeader
+        title="Register"
+        subtitle={`${counts.all} RFQs across accessible accounts`}
+        mobileDark={mobileDark}
+        onToggleMobileDark={onToggleMobileDark}
+        onRefresh={() => void refreshAllBundles()}
+        isRefreshing={isRefreshing}
+      >
+        <AccountFilter
+          value={registerFilter}
+          onChange={(accId) => setModuleFilter('register', accId)}
+          moduleScope="eSourcing"
+          compact
+          fullWidth
+        />
+        <ContextualSecondaryNavigation
+          ariaLabel="Register contextual navigation"
+          activeId={activeTab}
+          onChange={(id) => setActiveTab(id as RegisterSubTab)}
+          tabs={[
+            { id: 'all', label: 'All RFQs', count: counts.all },
+            { id: 'ongoing', label: 'Ongoing', count: counts.ongoing },
+            { id: 'closed', label: 'Closed', count: counts.closed },
+            { id: 'expired', label: 'Expired', count: counts.expired },
+            { id: 'quotations', label: 'Quotations', count: counts.quotations },
+          ]}
+        />
+      </WorkspaceHeader>
 
       {/* Success Notification Bar */}
       {actionSuccessNotice && (

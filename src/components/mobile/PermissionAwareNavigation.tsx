@@ -4,6 +4,7 @@ import {
   FileSpreadsheet,
   Gavel,
   Home,
+  MoreHorizontal,
   PackageCheck,
 } from 'lucide-react';
 import {
@@ -46,9 +47,8 @@ export const PermissionAwareNavigation: React.FC<PermissionAwareNavigationProps>
   const isV3 = experienceVersion === 'v3';
   const isV4 = experienceVersion === 'v4';
   const isV5 = experienceVersion === 'v5';
-  const isV6 = experienceVersion === 'v6';
   const isV7 = experienceVersion === 'v7';
-  const isModuleFirst = isV3 || isV4 || isV5 || isV6 || isV7;
+  const isModuleFirst = isV3 || isV4 || isV5 || isV7;
   const perms = isModuleFirst
     ? {
         eSourcing: v3ModuleAccess?.register ?? true,
@@ -65,8 +65,6 @@ export const PermissionAwareNavigation: React.FC<PermissionAwareNavigationProps>
 
   const homeTarget: MobileScreenId = isV7
     ? 'v7-home'
-    : isV6
-    ? 'v6-home'
     : isV5
     ? 'v5-home'
     : isV4
@@ -74,8 +72,6 @@ export const PermissionAwareNavigation: React.FC<PermissionAwareNavigationProps>
     : 'v3-home';
   const isHomeActive = isV7
     ? activeScreen === 'v7-home'
-    : isV6
-    ? activeScreen === 'v6-home'
     : isV5
     ? activeScreen === 'v5-home'
     : isV4
@@ -87,13 +83,14 @@ export const PermissionAwareNavigation: React.FC<PermissionAwareNavigationProps>
         {
           key: 'register',
           label: 'Register',
-          screen: (isV7 ? 'v7-register' : isV6 ? 'v6-register' : 'transaction-register') as MobileScreenId,
+          screen: (isV7 ? 'v7-register' : 'transaction-register') as MobileScreenId,
           module: 'esourcing' as PrimaryModule,
           Icon: FileSpreadsheet,
           isActive:
-            (activeModule === 'esourcing' || activeScreen === 'v6-register' || activeScreen === 'v7-register') &&
+            (activeModule === 'esourcing' || activeScreen === 'v7-register') &&
             !isHomeActive &&
-            activeScreen !== 'notifications',
+            activeScreen !== 'notifications' &&
+            activeScreen !== 'more-drawer',
         },
       ]
     : [];
@@ -105,8 +102,6 @@ export const PermissionAwareNavigation: React.FC<PermissionAwareNavigationProps>
           label: 'OTG',
           screen: (isV7
             ? 'v7-otg'
-            : isV6
-            ? 'v6-otg'
             : isV5
             ? 'v5-otg'
             : isV4
@@ -118,9 +113,9 @@ export const PermissionAwareNavigation: React.FC<PermissionAwareNavigationProps>
             (activeModule === 'otg' ||
               activeScreen === 'v4-otg' ||
               activeScreen === 'v5-otg' ||
-              activeScreen === 'v6-otg' ||
               activeScreen === 'v7-otg') &&
-            activeScreen !== 'notifications',
+            activeScreen !== 'notifications' &&
+            activeScreen !== 'more-drawer',
         },
       ]
     : [];
@@ -130,12 +125,13 @@ export const PermissionAwareNavigation: React.FC<PermissionAwareNavigationProps>
         {
           key: 'auctions',
           label: 'Auctions',
-          screen: (isV7 ? 'v7-auction' : isV6 ? 'v6-auction' : 'auction-list') as MobileScreenId,
+          screen: (isV7 ? 'v7-auction' : 'auction-list') as MobileScreenId,
           module: 'auction' as PrimaryModule,
           Icon: Gavel,
           isActive:
-            (activeModule === 'auction' || activeScreen === 'v6-auction' || activeScreen === 'v7-auction') &&
-            activeScreen !== 'notifications',
+            (activeModule === 'auction' || activeScreen === 'v7-auction') &&
+            activeScreen !== 'notifications' &&
+            activeScreen !== 'more-drawer',
         },
       ]
     : [];
@@ -153,6 +149,19 @@ export const PermissionAwareNavigation: React.FC<PermissionAwareNavigationProps>
         },
       ]
     : [];
+
+  /** V7: Notifications live under More; badge surfaces unread count on More */
+  const moreItem = [
+    {
+      key: 'more',
+      label: 'More',
+      screen: 'more-drawer' as MobileScreenId,
+      module: activeModule,
+      Icon: MoreHorizontal,
+      isActive: activeScreen === 'more-drawer' || activeScreen === 'notifications' || activeScreen === 'account-profile',
+      badgeCount: perms.notifications ? unreadNotifications : undefined,
+    },
+  ];
 
   const navItems: Array<{
     key: string;
@@ -173,14 +182,19 @@ export const PermissionAwareNavigation: React.FC<PermissionAwareNavigationProps>
     },
     ...registerItem,
     ...otgItem,
-    ...(isModuleFirst ? [...auctionsItem, ...alertsItem] : [...alertsItem, ...auctionsItem]),
+    ...auctionsItem,
+    ...(isV7
+      ? moreItem
+      : isModuleFirst
+        ? alertsItem
+        : [...alertsItem]),
   ];
 
   return (
     <nav
       aria-label={
-        isV6
-          ? 'Version 6 minimal workspace navigation'
+        isV7
+          ? 'Version 7 contextual workspace navigation'
           : isV5
           ? 'Version 5 control center navigation'
           : isV4

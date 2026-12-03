@@ -2,16 +2,15 @@ import React, { useMemo, useState } from 'react';
 import {
   ChevronRight,
   Gavel,
-  Moon,
-  RefreshCw,
   Search,
-  Sun,
   X,
 } from 'lucide-react';
 import { useAccountContext } from '../../../context/AccountContext';
 import { AuctionRecord } from '../../../types/vendx';
 import { AccountFilter } from '../v3/AccountFilter';
 import { V6StatusTone, V6TransactionRow } from '../v6/V6TransactionRow';
+import { ContextualSecondaryNavigation } from './ContextualSecondaryNavigation';
+import { WorkspaceHeader } from './WorkspaceHeader';
 
 interface V7AuctionWorkspaceProps {
   mobileDark: boolean;
@@ -116,81 +115,32 @@ export const V7AuctionWorkspace: React.FC<V7AuctionWorkspaceProps> = ({
 
   return (
     <div className="flex-1 flex flex-col min-h-0 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-      {/* Header */}
-      <header className="shrink-0 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="font-extrabold text-[13px] tracking-tight text-[#1F3965] dark:text-blue-400">
-              VENDX
-            </span>
-            <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">|</span>
-            <div className="min-w-0">
-              <h1 className="text-sm font-bold text-slate-900 dark:text-slate-50 tracking-tight leading-none truncate">
-                Auction Workspace
-              </h1>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight mt-0.5">
-                {counts.total} Events Registered
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => void refreshAllBundles()}
-              disabled={isRefreshing}
-              aria-label="Refresh Auctions"
-              className="p-1.5 rounded text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition-colors"
-            >
-              <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-blue-600' : ''}`} />
-            </button>
-            <button
-              type="button"
-              onClick={onToggleMobileDark}
-              aria-label="Toggle theme"
-              className="p-1.5 rounded text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition-colors"
-            >
-              {mobileDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
-          </div>
-        </div>
-
-        {/* Account Filter */}
-        <div>
-          <AccountFilter
-            value={auctionFilter}
-            onChange={(accId) => setModuleFilter('auctions', accId)}
-            moduleScope="auctions"
-            compact
-            fullWidth
-          />
-        </div>
-
-        {/* Contextual Secondary Navigation (Horizontally Scrollable Tabs) */}
-        <div className="flex items-center gap-1.5 overflow-x-auto thin-scrollbar pb-1 -mx-4 px-4 border-b border-slate-200 dark:border-slate-800">
-          {[
-            { id: 'ongoing' as const, label: `Ongoing (${counts.ongoing})` },
-            { id: 'upcoming' as const, label: `Upcoming (${counts.upcoming})` },
-            { id: 'completed' as const, label: `Completed (${counts.completed})` },
-          ].map((tab) => {
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`px-3 py-1.5 text-[12px] font-semibold whitespace-nowrap rounded-lg transition-colors shrink-0 ${
-                  isActive
-                    ? 'bg-[#1F3965] text-white dark:bg-blue-600'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-      </header>
+      <WorkspaceHeader
+        title="Auctions"
+        subtitle={`${counts.total} eligible events`}
+        mobileDark={mobileDark}
+        onToggleMobileDark={onToggleMobileDark}
+        onRefresh={() => void refreshAllBundles()}
+        isRefreshing={isRefreshing}
+      >
+        <AccountFilter
+          value={auctionFilter}
+          onChange={(accId) => setModuleFilter('auctions', accId)}
+          moduleScope="auctions"
+          compact
+          fullWidth
+        />
+        <ContextualSecondaryNavigation
+          ariaLabel="Auctions contextual navigation"
+          activeId={activeTab}
+          onChange={(id) => setActiveTab(id as AuctionSubTab)}
+          tabs={[
+            { id: 'ongoing', label: 'Ongoing', count: counts.ongoing },
+            { id: 'upcoming', label: 'Upcoming', count: counts.upcoming },
+            { id: 'completed', label: 'Completed', count: counts.completed },
+          ]}
+        />
+      </WorkspaceHeader>
 
       {/* Search Bar */}
       <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-900/60 border-b border-slate-100 dark:border-slate-800">

@@ -11,7 +11,7 @@ import {
   PREVIEW_PURCHASE_ORDERS,
   PREVIEW_TRANSACTIONS,
 } from './data/vendxData';
-import { Compass, LayoutGrid, Sparkles, Zap } from 'lucide-react';
+import { Compass, Navigation2, Sparkles, Zap } from 'lucide-react';
 import {
   AccountDashboardMetrics,
   AppExperienceVersion,
@@ -66,10 +66,6 @@ import { SmartNotification } from './components/mobile/v4/SmartNotification';
 import { ControlCenterHome } from './components/mobile/v5/ControlCenterHome';
 import { OtgStatusControlCenter } from './components/mobile/v5/OtgStatusControlCenter';
 import { UnifiedProcurementInbox } from './components/mobile/v5/UnifiedProcurementInbox';
-import { MinimalWorkspaceHome } from './components/mobile/v6/MinimalWorkspaceHome';
-import { MinimalOtgWorkspace } from './components/mobile/v6/MinimalOtgWorkspace';
-import { MinimalRegisterWorkspace } from './components/mobile/v6/MinimalRegisterWorkspace';
-import { MinimalAuctionWorkspace } from './components/mobile/v6/MinimalAuctionWorkspace';
 import { V7WorkspaceHome } from './components/mobile/v7/V7WorkspaceHome';
 import { V7RegisterWorkspace } from './components/mobile/v7/V7RegisterWorkspace';
 import { V7OtgWorkspace } from './components/mobile/v7/V7OtgWorkspace';
@@ -176,24 +172,22 @@ const AppInner: React.FC<AppInnerProps> = ({
   const [switchingAccountId, setSwitchingAccountId] = useState<string | null>(null);
   const [accountSwitcherOpen, setAccountSwitcherOpen] = useState(false);
 
-  const [experienceVersion, setExperienceVersion] = useState<AppExperienceVersion>('v1');
+  const [experienceVersion, setExperienceVersion] = useState<AppExperienceVersion>('v3');
   const [isRefreshingAccountDashboard, setIsRefreshingAccountDashboard] = useState(false);
 
   const [v4OtgTab, setV4OtgTab] = useState<V4OtgWorkflowTab>('overview');
   const [v4OtgGroup, setV4OtgGroup] = useState<string | undefined>(undefined);
   const [v5OtgStatusTab, setV5OtgStatusTab] = useState<V5OtgStatusTab>('needs_action');
   const [v5OtgWorkflow, setV5OtgWorkflow] = useState<V5OtgWorkflowSectionKey | undefined>(undefined);
-
-  const [activeScreen, setActiveScreen] = useState<MobileScreenId>('vendor-workspace');
-  const [previousScreen, setPreviousScreen] = useState<MobileScreenId>('vendor-workspace');
-  const [fallbackModule, setFallbackModule] = useState<PrimaryModule>('esourcing');
+  const [activeScreen, setActiveScreen] = useState<MobileScreenId>('v3-home');
+  const [previousScreen, setPreviousScreen] = useState<MobileScreenId>('v3-home');
+  const [fallbackModule, setFallbackModule] = useState<PrimaryModule>('home');
 
   const accountCtx = useAccountContext();
 
   const activeModule = useMemo<PrimaryModule>(() => {
     if (
       activeScreen === 'v7-home' ||
-      activeScreen === 'v6-home' ||
       activeScreen === 'v5-home' ||
       activeScreen === 'v4-home' ||
       activeScreen === 'v3-home' ||
@@ -203,7 +197,6 @@ const AppInner: React.FC<AppInnerProps> = ({
     }
     if (
       activeScreen === 'v7-register' ||
-      activeScreen === 'v6-register' ||
       activeScreen === 'transaction-register' ||
       activeScreen === 'transaction-detail'
     ) {
@@ -211,7 +204,6 @@ const AppInner: React.FC<AppInnerProps> = ({
     }
     if (
       activeScreen === 'v7-otg' ||
-      activeScreen === 'v6-otg' ||
       activeScreen === 'v5-otg' ||
       activeScreen === 'v4-otg' ||
       activeScreen.startsWith('otg-')
@@ -220,7 +212,6 @@ const AppInner: React.FC<AppInnerProps> = ({
     }
     if (
       activeScreen === 'v7-auction' ||
-      activeScreen === 'v6-auction' ||
       activeScreen === 'auction-list' ||
       activeScreen === 'auction-detail'
     ) {
@@ -265,7 +256,6 @@ const AppInner: React.FC<AppInnerProps> = ({
         experienceVersion === 'v3' ||
         experienceVersion === 'v4' ||
         experienceVersion === 'v5' ||
-        experienceVersion === 'v6' ||
         experienceVersion === 'v7'
       ) {
         return current ? accounts.find((a) => a.id === current.id) ?? null : null;
@@ -394,13 +384,6 @@ const AppInner: React.FC<AppInnerProps> = ({
       setPreviousScreen('v7-home');
       setActiveScreen('v7-home');
       showToast('Switched to Version 7 · Contextual Workspace Navigation');
-    } else if (nextVersion === 'v6') {
-      setActiveAccount(null);
-      accountCtx.resetAllModuleFilters();
-      setFallbackModule('home');
-      setPreviousScreen('v6-home');
-      setActiveScreen('v6-home');
-      showToast('Switched to Version 6 · Minimal Premium Workspace');
     } else if (nextVersion === 'v5') {
       setActiveAccount(null);
       accountCtx.resetAllModuleFilters();
@@ -549,24 +532,31 @@ const AppInner: React.FC<AppInnerProps> = ({
       experienceVersion === 'v3' ||
       experienceVersion === 'v4' ||
       experienceVersion === 'v5' ||
-      experienceVersion === 'v6'
+      experienceVersion === 'v7'
     ) {
       if (
-        (screen === 'v6-register' || screen === 'transaction-register' || screen === 'transaction-detail') &&
+        (screen === 'v7-register' ||
+          screen === 'transaction-register' ||
+          screen === 'transaction-detail') &&
         !accountCtx.hasAnyModuleAccess('eSourcing')
       ) {
         showToast('No linked vendor account has E-Sourcing access.');
         return;
       }
       if (
-        (screen === 'v6-otg' || screen.startsWith('otg-') || screen === 'v4-otg' || screen === 'v5-otg') &&
+        (screen === 'v7-otg' ||
+          screen.startsWith('otg-') ||
+          screen === 'v4-otg' ||
+          screen === 'v5-otg') &&
         !accountCtx.hasAnyModuleAccess('orderToGrn')
       ) {
         showToast('No linked vendor account has Order to GRN access.');
         return;
       }
       if (
-        (screen === 'v6-auction' || screen === 'auction-list' || screen === 'auction-detail') &&
+        (screen === 'v7-auction' ||
+          screen === 'auction-list' ||
+          screen === 'auction-detail') &&
         !accountCtx.hasAnyModuleAccess('auctions')
       ) {
         showToast('No linked vendor account has Auctions access.');
@@ -621,20 +611,20 @@ const AppInner: React.FC<AppInnerProps> = ({
     if (mod) {
       setFallbackModule(mod);
     } else if (
-      screen === 'v6-register' ||
+            screen === 'v7-register' ||
       screen === 'transaction-register' ||
       screen === 'transaction-detail'
     ) {
       setFallbackModule('esourcing');
     } else if (
-      screen === 'v6-otg' ||
+            screen === 'v7-otg' ||
       screen === 'v5-otg' ||
       screen === 'v4-otg' ||
       screen.startsWith('otg-')
     ) {
       setFallbackModule('otg');
     } else if (
-      screen === 'v6-auction' ||
+            screen === 'v7-auction' ||
       screen === 'auction-list' ||
       screen === 'auction-detail'
     ) {
@@ -1105,10 +1095,10 @@ const AppInner: React.FC<AppInnerProps> = ({
     'v4-otg',
     'v5-home',
     'v5-otg',
-    'v6-home',
-    'v6-otg',
-    'v6-register',
-    'v6-auction',
+    'v7-home',
+    'v7-otg',
+    'v7-register',
+    'v7-auction',
     'transaction-register',
     'otg-dashboard',
     'auction-list',
@@ -1123,29 +1113,37 @@ const AppInner: React.FC<AppInnerProps> = ({
     }
     if (activeScreen === 'transaction-detail') {
       setSelectedTransaction(null);
-      setActiveScreen(experienceVersion === 'v6' ? 'v6-register' : 'transaction-register');
+      setActiveScreen(
+        experienceVersion === 'v7'
+            ? 'v7-register'
+            : 'transaction-register'
+      );
       return;
     }
     if (activeScreen === 'otg-po-detail') {
       setSelectedPo(null);
       setActiveScreen(
-        experienceVersion === 'v6'
-          ? 'v6-otg'
-          : experienceVersion === 'v5'
-          ? 'v5-otg'
-          : experienceVersion === 'v4'
-            ? 'v4-otg'
-            : 'otg-purchase-orders'
+        experienceVersion === 'v7'
+            ? 'v7-otg'
+            : experienceVersion === 'v5'
+              ? 'v5-otg'
+              : experienceVersion === 'v4'
+                ? 'v4-otg'
+                : 'otg-purchase-orders'
       );
       return;
     }
     if (activeScreen === 'auction-detail') {
       setSelectedAuction(null);
-      setActiveScreen(experienceVersion === 'v6' ? 'v6-auction' : 'auction-list');
+      setActiveScreen(
+        experienceVersion === 'v7'
+            ? 'v7-auction'
+            : 'auction-list'
+      );
       return;
     }
-    if (experienceVersion === 'v6' && !previousScreen) {
-      setActiveScreen('v6-home');
+    if (experienceVersion === 'v7' && !previousScreen) {
+      setActiveScreen('v7-home');
       return;
     }
     if (experienceVersion === 'v5' && !previousScreen) {
@@ -1203,13 +1201,13 @@ const AppInner: React.FC<AppInnerProps> = ({
 
   const getScreenTitle = () => {
     switch (activeScreen) {
-      case 'v6-home':
-        return 'Minimal Workspace';
-      case 'v6-otg':
+      case 'v7-home':
+        return 'Contextual Home';
+      case 'v7-otg':
         return 'Order to GRN';
-      case 'v6-register':
+      case 'v7-register':
         return 'Register';
-      case 'v6-auction':
+      case 'v7-auction':
         return 'Auctions';
       case 'v5-home':
         return 'Control Center';
@@ -1234,7 +1232,10 @@ const AppInner: React.FC<AppInnerProps> = ({
       case 'otg-po-detail':
         return selectedPo?.poNumber ?? 'PO Detail';
       case 'otg-pending-asn':
-        return ((experienceVersion === 'v3' || experienceVersion === 'v4' || experienceVersion === 'v5' || experienceVersion === 'v6'
+        return ((experienceVersion === 'v3' ||
+          experienceVersion === 'v4' ||
+          experienceVersion === 'v5' ||
+          experienceVersion === 'v7'
           ? v3OtgData.moduleFlags.invoiceRegister
           : otgModuleFlags.invoiceRegister) === 'Y')
           ? 'Pending ASN & Invoices'
@@ -1258,11 +1259,14 @@ const AppInner: React.FC<AppInnerProps> = ({
       case 'auction-detail':
         return selectedAuction?.auctionNumber ?? 'Auction Room';
       case 'more-drawer':
-        return 'All Modules';
+        return 'More';
       case 'notifications':
         return experienceVersion === 'v5' ? 'Smart Inbox' : 'Notifications';
       case 'account-profile':
-        return experienceVersion === 'v3' || experienceVersion === 'v4' || experienceVersion === 'v5' || experienceVersion === 'v6'
+        return experienceVersion === 'v3' ||
+          experienceVersion === 'v4' ||
+          experienceVersion === 'v5' ||
+          experienceVersion === 'v7'
           ? userProfile.fullName
           : activeAccount
             ? `${activeAccount.buyerOrgName} · Account`
@@ -1791,10 +1795,10 @@ const AppInner: React.FC<AppInnerProps> = ({
   const accountKey = activeAccount?.id ?? 'unselected';
 
   const renderMobileBody = () => {
-    if (experienceVersion === 'v6') {
-      if (activeScreen === 'v6-home') {
+    if (experienceVersion === 'v7') {
+      if (activeScreen === 'v7-home') {
         return (
-          <MinimalWorkspaceHome
+          <V7WorkspaceHome
             mobileDark={mobileDark}
             onToggleMobileDark={() => setMobileDark((d) => !d)}
             onNavigate={(scr, mod) => handleNavigate(scr, mod)}
@@ -1806,7 +1810,7 @@ const AppInner: React.FC<AppInnerProps> = ({
                   (t) => t.id === item.recordId || t.rfqNo === item.referenceNo
                 );
                 if (match) setSelectedTransaction(match);
-                handleNavigate(match ? 'transaction-detail' : 'v6-register', 'esourcing');
+                handleNavigate(match ? 'transaction-detail' : 'v7-register', 'esourcing');
               } else if (item.targetModule === 'otg') {
                 const match = v3OtgData.purchaseOrders.find(
                   (p) => p.id === item.recordId || p.poNumber === item.referenceNo
@@ -1815,25 +1819,25 @@ const AppInner: React.FC<AppInnerProps> = ({
                   setSelectedPo(match);
                   handleNavigate('otg-po-detail', 'otg');
                 } else {
-                  handleNavigate('v6-otg', 'otg');
+                  handleNavigate('v7-otg', 'otg');
                 }
               } else if (item.targetModule === 'auction') {
                 const match = v3Auctions.find(
                   (a) => a.id === item.recordId || a.auctionNumber === item.referenceNo
                 );
                 if (match) setSelectedAuction(match);
-                handleNavigate(match ? 'auction-detail' : 'v6-auction', 'auction');
+                handleNavigate(match ? 'auction-detail' : 'v7-auction', 'auction');
               }
             }}
           />
         );
       }
 
-      if (activeScreen === 'v6-otg' || activeScreen.startsWith('otg-')) {
+      if (activeScreen === 'v7-otg' || activeScreen.startsWith('otg-')) {
         if (activeScreen === 'otg-po-detail' && selectedPo) {
           return (
             <OrderToGrnMobile
-              key={`v6-otg-detail-${selectedPo.id}`}
+              key={`v7-otg-detail-${selectedPo.id}`}
               activeScreen={activeScreen}
               datasetMode={datasetMode}
               moduleFlags={v3OtgData.moduleFlags}
@@ -1877,12 +1881,11 @@ const AppInner: React.FC<AppInnerProps> = ({
               }
               onNotify={showToast}
               showOriginAccount
-              unifiedSurface
             />
           );
         }
         return (
-          <MinimalOtgWorkspace
+          <V7OtgWorkspace
             mobileDark={mobileDark}
             onToggleMobileDark={() => setMobileDark((d) => !d)}
             onOpenPoDetail={(po) => {
@@ -1894,21 +1897,21 @@ const AppInner: React.FC<AppInnerProps> = ({
       }
 
       if (
-        activeScreen === 'v6-register' ||
+        activeScreen === 'v7-register' ||
         activeScreen === 'transaction-register' ||
         activeScreen === 'transaction-detail'
       ) {
         if (activeScreen === 'transaction-detail') {
           return (
             <TransactionRegisterMobile
-              key={`v6-tr-detail-${selectedTransaction?.id ?? 'none'}`}
+              key={`v7-tr-detail-${selectedTransaction?.id ?? 'none'}`}
               platform={platform}
               datasetMode={datasetMode}
               records={v3Transactions}
               selectedRecord={resolvedSelectedTxV3}
               onSelectRecord={(rec) => {
                 setSelectedTransaction(rec);
-                if (!rec) setActiveScreen('v6-register');
+                if (!rec) setActiveScreen('v7-register');
               }}
               onNotify={showToast}
               onSwitchToPreview={() => setDatasetMode('preview')}
@@ -1928,7 +1931,7 @@ const AppInner: React.FC<AppInnerProps> = ({
           );
         }
         return (
-          <MinimalRegisterWorkspace
+          <V7RegisterWorkspace
             mobileDark={mobileDark}
             onToggleMobileDark={() => setMobileDark((d) => !d)}
             onOpenDetail={(rec) => {
@@ -1940,7 +1943,7 @@ const AppInner: React.FC<AppInnerProps> = ({
       }
 
       if (
-        activeScreen === 'v6-auction' ||
+        activeScreen === 'v7-auction' ||
         activeScreen === 'auction-list' ||
         activeScreen === 'auction-detail'
       ) {
@@ -1951,7 +1954,7 @@ const AppInner: React.FC<AppInnerProps> = ({
           };
           return (
             <AuctionMobile
-              key={`v6-auc-detail-${selectedAuction?.id ?? 'none'}`}
+              key={`v7-auc-detail-${selectedAuction?.id ?? 'none'}`}
               platform={platform}
               datasetMode={datasetMode}
               auctions={v3Auctions}
@@ -1960,7 +1963,7 @@ const AppInner: React.FC<AppInnerProps> = ({
               onSyncAuctions={() => void accountCtx.refreshAllBundles()}
               onSelectAuction={(auc) => {
                 setSelectedAuction(auc);
-                if (!auc) setActiveScreen('v6-auction');
+                if (!auc) setActiveScreen('v7-auction');
               }}
               onAcceptTerms={(auctionId) =>
                 accountCtx.acceptAuctionTerms(resolveAuctionAccountId(auctionId), auctionId)
@@ -1987,7 +1990,7 @@ const AppInner: React.FC<AppInnerProps> = ({
           );
         }
         return (
-          <MinimalAuctionWorkspace
+          <V7AuctionWorkspace
             mobileDark={mobileDark}
             onToggleMobileDark={() => setMobileDark((d) => !d)}
             onOpenAuction={(auc) => {
@@ -2874,15 +2877,15 @@ const AppInner: React.FC<AppInnerProps> = ({
         </button>
         <button
           type="button"
-          onClick={() => handleToggleExperienceVersion('v6')}
+          onClick={() => handleToggleExperienceVersion('v7')}
           className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
-            experienceVersion === 'v6'
+            experienceVersion === 'v7'
               ? 'bg-[#1F3965] dark:bg-blue-600 text-white'
               : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
           }`}
         >
-          <LayoutGrid className="w-3.5 h-3.5" />
-          <span>Version 6</span>
+          <Navigation2 className="w-3.5 h-3.5" />
+          <span>Version 7</span>
         </button>
       </div>
 
@@ -2898,22 +2901,34 @@ const AppInner: React.FC<AppInnerProps> = ({
         canGoBack={canGoBack}
         screenTitle={getScreenTitle()}
         unreadNotifications={
-          experienceVersion === 'v3' || experienceVersion === 'v4' || experienceVersion === 'v5' || experienceVersion === 'v6'
+          experienceVersion === 'v3' ||
+          experienceVersion === 'v4' ||
+          experienceVersion === 'v5' ||
+          experienceVersion === 'v7'
             ? accountCtx.globalUnreadNotifications
             : unreadNotifications
         }
         messages={
-          experienceVersion === 'v3' || experienceVersion === 'v4' || experienceVersion === 'v5' || experienceVersion === 'v6'
+          experienceVersion === 'v3' ||
+          experienceVersion === 'v4' ||
+          experienceVersion === 'v5' ||
+          experienceVersion === 'v7'
             ? v3OtgData.messages
             : messages
         }
         otgMetrics={
-          experienceVersion === 'v3' || experienceVersion === 'v4' || experienceVersion === 'v5' || experienceVersion === 'v6'
+          experienceVersion === 'v3' ||
+          experienceVersion === 'v4' ||
+          experienceVersion === 'v5' ||
+          experienceVersion === 'v7'
             ? v3OtgData.metrics
             : otgMetrics
         }
         otgModuleFlags={
-          experienceVersion === 'v3' || experienceVersion === 'v4' || experienceVersion === 'v5' || experienceVersion === 'v6'
+          experienceVersion === 'v3' ||
+          experienceVersion === 'v4' ||
+          experienceVersion === 'v5' ||
+          experienceVersion === 'v7'
             ? v3OtgData.moduleFlags
             : otgModuleFlags
         }

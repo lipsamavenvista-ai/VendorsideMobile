@@ -153,6 +153,7 @@ interface OrderToGrnMobileProps {
   onNotify: (msg: string) => void;
   topHeaderSlot?: React.ReactNode;
   showOriginAccount?: boolean;
+  unifiedSurface?: boolean;
   subPermissions?: Partial<Record<OtgSubPermissionKey, boolean>>;
   unavailableState?: { title: string; message: string } | null;
 }
@@ -295,9 +296,11 @@ export const OrderToGrnMobile: React.FC<OrderToGrnMobileProps> = ({
   onNotify,
   topHeaderSlot,
   showOriginAccount = false,
+  unifiedSurface: _unifiedSurface = false,
   subPermissions,
   unavailableState = null,
 }) => {
+  void _unifiedSurface;
   const allowPo = subPermissions?.po ?? true;
   const allowDs = subPermissions?.ds ?? true;
   const allowAsn = subPermissions?.asn ?? true;

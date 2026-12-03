@@ -1,27 +1,26 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarClock,
   CheckCircle2,
-  Moon,
+  ChevronRight,
   PackageCheck,
   Plus,
   RefreshCw,
-  Sun,
   Truck,
   X,
   XCircle,
 } from 'lucide-react';
 import { useAccountContext } from '../../../context/AccountContext';
-import {
-  AsnRecord,
-  DeliveryScheduleRecord,
-  InspectionRecord,
-  PurchaseOrderRecord,
-} from '../../../types/vendx';
+import { PurchaseOrderRecord } from '../../../types/vendx';
 import { useReportOverlayOpen } from '../MobileChromeContext';
 import { CreateAsnSheet, RaiseInspectionSheet } from '../OtgActionSheets';
 import { AccountFilter } from '../v3/AccountFilter';
 import { V6StatusTone, V6TransactionRow } from '../v6/V6TransactionRow';
+import {
+  ContextualSecondaryNavigation,
+  PermissionAwareSubFilter,
+} from './ContextualSecondaryNavigation';
+import { WorkspaceHeader } from './WorkspaceHeader';
 
 interface V7OtgWorkspaceProps {
   mobileDark: boolean;
@@ -43,6 +42,7 @@ export const V7OtgWorkspace: React.FC<V7OtgWorkspaceProps> = ({
     moduleFilters,
     setModuleFilter,
     getScopedOtgData,
+    getScopedOtgSubPermissions,
     isLoading,
     isRefreshing,
     refreshAllBundles,
@@ -53,14 +53,105 @@ export const V7OtgWorkspace: React.FC<V7OtgWorkspaceProps> = ({
 
   const otgFilter = moduleFilters.otg;
   const otgData = useMemo(() => getScopedOtgData(otgFilter), [getScopedOtgData, otgFilter]);
+  const otgSubPerms = useMemo(
+    () => getScopedOtgSubPermissions(otgFilter),
+    [getScopedOtgSubPermissions, otgFilter]
+  );
+
+  const availableMainTabs = useMemo(() => {
+    const tabs: Array<{ id: OtgMainTab; label: string; count?: number }> = [
+      { id: 'overview', label: 'Overview' },
+    ];
+    if (otgSubPerms.po) {
+      tabs.push({ id: 'po', label: 'Purchase Orders', count: otgData.purchaseOrders.length });
+    }
+    if (otgSubPerms.ds) {
+      tabs.push({ id: 'delivery', label: 'Delivery', count: otgData.deliverySchedules.length });
+    }
+    if (otgSubPerms.asn) {
+      tabs.push({ id: 'asn', label: 'ASN', count: otgData.asns.length });
+    }
+    if (otgSubPerms.externalInspection || otgSubPerms.internalQA || otgSubPerms.jointQA) {
+      tabs.push({ id: 'quality', label: 'Quality', count: otgData.inspections.length });
+    }
+    return tabs;
+  }, [otgData, otgSubPerms]);
 
   const [mainTab, setMainTab] = useState<OtgMainTab>(initialTab);
 
-  // Sub-filters
+  useEffect(() => {
+    if (!availableMainTabs.some((t) => t.id === mainTab)) {
+      setMainTab(availableMainTabs[0]?.id ?? 'overview');
+    }
+  }, [availableMainTabs, mainTab]);
+
+  // Sub-filters (labels match contextual workspace spec)
   const [poSubFilter, setPoSubFilter] = useState<'all' | 'Pending' | 'Accepted' | 'Rejected'>('all');
-  const [deliverySubFilter, setDeliverySubFilter] = useState<'all' | 'Upcoming' | 'Today' | 'Overdue'>('all');
-  const [asnSubFilter, setAsnSubFilter] = useState<'all' | 'Draft' | 'Pending' | 'In transit' | 'GRN created'>('all');
-  const [qualitySubFilter, setQualitySubFilter] = useState<'all' | 'External' | 'Internal' | 'Joint'>('all');
+  const [deliverySubFilter, setDeliverySubFilter] = useState<'all' | 'Upcoming' | 'Due' | 'Overdue'>('all');
+  const [asnSubFilter, setAsnSubFilter] = useState<
+    'all' | 'Draft' | 'Pending' | 'Dispatched' | 'In Transit' | 'GRN Completed'
+  >('all');
+  const [qualitySubFilter, setQualitySubFilter] = useState<
+    'all' | 'External' | 'Internal' | 'Joint'
+  >('all');
+
+  const matchDeliveryStatus = (status: string, filter: typeof deliverySubFilter) => {
+    if (filter === 'all') return true;
+    const s = status.toLowerCase();
+    if (filter === 'Due') return s === 'due' || s === 'today';
+    if (filter === 'Upcoming') return s === 'upcoming' || s === 'future';
+    if (filter === 'Overdue') return s === 'overdue';
+    return false;
+  };
+
+  const matchAsnStatus = (status: string, filter: typeof asnSubFilter) => {
+    if (filter === 'all') return true;
+    const s = status.toLowerCase();
+    if (filter === 'Draft') return s === 'draft';
+    if (filter === 'Pending') return s.includes('pending');
+    if (filter === 'Dispatched') return s === 'dispatched';
+    if (filter === 'In Transit') return s === 'in transit';
+    if (filter === 'GRN Completed') return s === 'grn created';
+    return false;
+  };
+
+  const matchQualityType = (
+    type: 'External' | 'Pending Internal' | 'Internal & Joint',
+    filter: typeof qualitySubFilter
+  ) => {
+    if (filter === 'all') {
+      return (
+        (type === 'External' && otgSubPerms.externalInspection) ||
+        (type === 'Pending Internal' && otgSubPerms.internalQA) ||
+        (type === 'Internal & Joint' && otgSubPerms.jointQA)
+      );
+    }
+    if (filter === 'External') return type === 'External';
+    if (filter === 'Internal') return type === 'Pending Internal';
+    if (filter === 'Joint') return type === 'Internal & Joint';
+    return false;
+  };
+
+  const overviewStats = useMemo(() => {
+    const pendingPos = otgData.purchaseOrders.filter((p) => p.status === 'Pending').length;
+    const acceptedPos = otgData.purchaseOrders.filter((p) => p.status === 'Accepted').length;
+    const rejectedPos = otgData.purchaseOrders.filter((p) => p.status === 'Rejected').length;
+    const overdueDelivery = otgData.deliverySchedules.filter((d) => d.status === 'Overdue').length;
+    const pendingAsn = otgData.asns.filter((a) => /pending/i.test(a.status)).length;
+    const inspectionPending = otgData.inspections.filter(
+      (i) => !/passed|approved|failed|rejected/i.test(i.status)
+    ).length;
+    const grnCompleted = otgData.asns.filter((a) => /grn/i.test(a.status)).length;
+    return {
+      pendingPos,
+      acceptedPos,
+      rejectedPos,
+      overdueDelivery,
+      pendingAsn,
+      inspectionPending,
+      grnCompleted,
+    };
+  }, [otgData]);
 
   // Interactive Action Sheets & Modals
   const [poConfirm, setPoConfirm] = useState<{ po: PurchaseOrderRecord; target: 'Accepted' | 'Rejected' } | null>(null);
@@ -188,83 +279,28 @@ export const V7OtgWorkspace: React.FC<V7OtgWorkspaceProps> = ({
 
   return (
     <div className="flex-1 flex flex-col min-h-0 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-      {/* Header */}
-      <header className="shrink-0 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="font-extrabold text-[13px] tracking-tight text-[#1F3965] dark:text-blue-400">
-              VENDX
-            </span>
-            <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">|</span>
-            <div className="min-w-0">
-              <h1 className="text-sm font-bold text-slate-900 dark:text-slate-50 tracking-tight leading-none truncate">
-                Order to GRN (OTG)
-              </h1>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight mt-0.5">
-                {otgData.purchaseOrders.length} POs · {otgData.deliverySchedules.length} Schedules
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => void refreshAllBundles()}
-              disabled={isRefreshing}
-              aria-label="Refresh OTG"
-              className="p-1.5 rounded text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition-colors"
-            >
-              <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-blue-600' : ''}`} />
-            </button>
-            <button
-              type="button"
-              onClick={onToggleMobileDark}
-              aria-label="Toggle theme"
-              className="p-1.5 rounded text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition-colors"
-            >
-              {mobileDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
-          </div>
-        </div>
-
-        {/* Account Filter */}
-        <div>
-          <AccountFilter
-            value={otgFilter}
-            onChange={(accId) => setModuleFilter('otg', accId)}
-            moduleScope="orderToGrn"
-            compact
-            fullWidth
-          />
-        </div>
-
-        {/* Contextual Secondary Navigation (Horizontally Scrollable Tabs) */}
-        <div className="flex items-center gap-1.5 overflow-x-auto thin-scrollbar pb-1 -mx-4 px-4 border-b border-slate-200 dark:border-slate-800">
-          {[
-            { id: 'overview' as const, label: 'Overview' },
-            { id: 'po' as const, label: `Purchase Orders (${otgData.purchaseOrders.length})` },
-            { id: 'delivery' as const, label: `Delivery (${otgData.deliverySchedules.length})` },
-            { id: 'asn' as const, label: `ASN (${otgData.asns.length})` },
-            { id: 'quality' as const, label: `Quality (${otgData.inspections.length})` },
-          ].map((tab) => {
-            const isActive = mainTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setMainTab(tab.id)}
-                className={`px-3 py-1.5 text-[12px] font-semibold whitespace-nowrap rounded-lg transition-colors shrink-0 ${
-                  isActive
-                    ? 'bg-[#1F3965] text-white dark:bg-blue-600'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-      </header>
+      <WorkspaceHeader
+        title="Order to GRN"
+        subtitle={`${otgData.purchaseOrders.length} POs · ${otgData.deliverySchedules.length} schedules`}
+        mobileDark={mobileDark}
+        onToggleMobileDark={onToggleMobileDark}
+        onRefresh={() => void refreshAllBundles()}
+        isRefreshing={isRefreshing}
+      >
+        <AccountFilter
+          value={otgFilter}
+          onChange={(accId) => setModuleFilter('otg', accId)}
+          moduleScope="orderToGrn"
+          compact
+          fullWidth
+        />
+        <ContextualSecondaryNavigation
+          ariaLabel="OTG contextual navigation"
+          activeId={mainTab}
+          onChange={(id) => setMainTab(id as OtgMainTab)}
+          tabs={availableMainTabs}
+        />
+      </WorkspaceHeader>
 
       {/* Main Body Content */}
       <div
@@ -294,94 +330,124 @@ export const V7OtgWorkspace: React.FC<V7OtgWorkspaceProps> = ({
         )}
 
         {!isLoading && mainTab === 'overview' && (
-          <div className="space-y-4">
+          <div className="space-y-3">
             <div className="grid grid-cols-2 gap-2.5">
-              <div
-                onClick={() => setMainTab('po')}
-                className="bg-slate-50/70 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 rounded-xl p-3 cursor-pointer select-none hover:bg-slate-100 transition-colors"
-              >
-                <div className="flex items-center justify-between text-slate-500 text-[11px] font-medium">
-                  <span>Purchase Orders</span>
-                  <PackageCheck className="w-3.5 h-3.5 text-[#1F3965] dark:text-blue-400" />
-                </div>
-                <div className="text-[20px] font-bold text-slate-900 dark:text-slate-100 tabular-nums mt-1">
-                  {otgData.purchaseOrders.length}
-                </div>
-                <div className="text-[10px] text-amber-600 mt-2 font-medium">
-                  {otgData.purchaseOrders.filter((p) => p.status === 'Pending').length} Pending acknowledgment
-                </div>
-              </div>
-
-              <div
-                onClick={() => setMainTab('delivery')}
-                className="bg-slate-50/70 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 rounded-xl p-3 cursor-pointer select-none hover:bg-slate-100 transition-colors"
-              >
-                <div className="flex items-center justify-between text-slate-500 text-[11px] font-medium">
-                  <span>Delivery Schedules</span>
-                  <CalendarClock className="w-3.5 h-3.5 text-rose-600" />
-                </div>
-                <div className="text-[20px] font-bold text-slate-900 dark:text-slate-100 tabular-nums mt-1">
-                  {otgData.deliverySchedules.length}
-                </div>
-                <div className="text-[10px] text-rose-600 mt-2 font-medium">
-                  {otgData.deliverySchedules.filter((d) => d.status === 'Overdue').length} Overdue schedules
-                </div>
-              </div>
-
-              <div
-                onClick={() => setMainTab('asn')}
-                className="bg-slate-50/70 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 rounded-xl p-3 cursor-pointer select-none hover:bg-slate-100 transition-colors"
-              >
-                <div className="flex items-center justify-between text-slate-500 text-[11px] font-medium">
-                  <span>ASN & Invoices</span>
-                  <Truck className="w-3.5 h-3.5 text-blue-600" />
-                </div>
-                <div className="text-[20px] font-bold text-slate-900 dark:text-slate-100 tabular-nums mt-1">
-                  {otgData.asns.length}
-                </div>
-                <div className="text-[10px] text-blue-600 mt-2 font-medium">
-                  {otgData.asns.filter((a) => a.status === 'In transit').length} In transit
-                </div>
-              </div>
-
-              <div
-                onClick={() => setMainTab('quality')}
-                className="bg-slate-50/70 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 rounded-xl p-3 cursor-pointer select-none hover:bg-slate-100 transition-colors"
-              >
-                <div className="flex items-center justify-between text-slate-500 text-[11px] font-medium">
-                  <span>Quality & QA</span>
-                  <PackageCheck className="w-3.5 h-3.5 text-emerald-600" />
-                </div>
-                <div className="text-[20px] font-bold text-slate-900 dark:text-slate-100 tabular-nums mt-1">
-                  {otgData.inspections.length}
-                </div>
-                <div className="text-[10px] text-slate-500 mt-2">
-                  External & Internal inspections
-                </div>
-              </div>
+              {otgSubPerms.po && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPoSubFilter('Pending');
+                      setMainTab('po');
+                    }}
+                    className="text-left bg-slate-50/70 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 rounded-xl p-3 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors"
+                  >
+                    <div className="flex items-center justify-between text-slate-500 text-[11px] font-medium">
+                      <span>Pending POs</span>
+                      <PackageCheck className="w-3.5 h-3.5 text-amber-600" />
+                    </div>
+                    <div className="text-[20px] font-bold text-slate-900 dark:text-slate-100 tabular-nums mt-1">
+                      {overviewStats.pendingPos}
+                    </div>
+                    <div className="text-[10px] text-amber-600 mt-1.5 font-medium">Awaiting acknowledgment</div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPoSubFilter('Accepted');
+                      setMainTab('po');
+                    }}
+                    className="text-left bg-slate-50/70 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 rounded-xl p-3 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors"
+                  >
+                    <div className="text-slate-500 text-[11px] font-medium">Accepted POs</div>
+                    <div className="text-[20px] font-bold text-slate-900 dark:text-slate-100 tabular-nums mt-1">
+                      {overviewStats.acceptedPos}
+                    </div>
+                    <div className="text-[10px] text-emerald-600 mt-1.5 font-medium">
+                      {overviewStats.rejectedPos} rejected
+                    </div>
+                  </button>
+                </>
+              )}
+              {otgSubPerms.ds && (
+                <button
+                  type="button"
+                  onClick={() => setMainTab('delivery')}
+                  className="text-left bg-slate-50/70 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 rounded-xl p-3 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors"
+                >
+                  <div className="flex items-center justify-between text-slate-500 text-[11px] font-medium">
+                    <span>Delivery status</span>
+                    <CalendarClock className="w-3.5 h-3.5 text-rose-600" />
+                  </div>
+                  <div className="text-[20px] font-bold text-slate-900 dark:text-slate-100 tabular-nums mt-1">
+                    {otgData.deliverySchedules.length}
+                  </div>
+                  <div className="text-[10px] text-rose-600 mt-1.5 font-medium">
+                    {overviewStats.overdueDelivery} overdue
+                  </div>
+                </button>
+              )}
+              {otgSubPerms.asn && (
+                <button
+                  type="button"
+                  onClick={() => setMainTab('asn')}
+                  className="text-left bg-slate-50/70 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 rounded-xl p-3 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors"
+                >
+                  <div className="flex items-center justify-between text-slate-500 text-[11px] font-medium">
+                    <span>Pending ASN</span>
+                    <Truck className="w-3.5 h-3.5 text-blue-600" />
+                  </div>
+                  <div className="text-[20px] font-bold text-slate-900 dark:text-slate-100 tabular-nums mt-1">
+                    {overviewStats.pendingAsn}
+                  </div>
+                  <div className="text-[10px] text-blue-600 mt-1.5 font-medium">
+                    {overviewStats.grnCompleted} GRN completed
+                  </div>
+                </button>
+              )}
+              {(otgSubPerms.externalInspection || otgSubPerms.internalQA || otgSubPerms.jointQA) && (
+                <button
+                  type="button"
+                  onClick={() => setMainTab('quality')}
+                  className="text-left bg-slate-50/70 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 rounded-xl p-3 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors"
+                >
+                  <div className="text-slate-500 text-[11px] font-medium">Inspection status</div>
+                  <div className="text-[20px] font-bold text-slate-900 dark:text-slate-100 tabular-nums mt-1">
+                    {overviewStats.inspectionPending}
+                  </div>
+                  <div className="text-[10px] text-slate-500 mt-1.5">
+                    {otgData.inspections.length} total · GRN {overviewStats.grnCompleted}
+                  </div>
+                </button>
+              )}
             </div>
           </div>
         )}
 
         {!isLoading && mainTab === 'po' && (
           <div className="space-y-3">
-            {/* Sub-filters */}
-            <div className="flex items-center gap-1.5 overflow-x-auto thin-scrollbar pb-1">
-              {(['all', 'Pending', 'Accepted', 'Rejected'] as const).map((sf) => (
-                <button
-                  key={sf}
-                  type="button"
-                  onClick={() => setPoSubFilter(sf)}
-                  className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg transition-colors whitespace-nowrap ${
-                    poSubFilter === sf
-                      ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  {sf} ({sf === 'all' ? otgData.purchaseOrders.length : otgData.purchaseOrders.filter((p) => p.status === sf).length})
-                </button>
-              ))}
-            </div>
+            <PermissionAwareSubFilter
+              activeId={poSubFilter}
+              onChange={(id) => setPoSubFilter(id as typeof poSubFilter)}
+              options={[
+                { id: 'all', label: 'All', count: otgData.purchaseOrders.length },
+                {
+                  id: 'Pending',
+                  label: 'Pending',
+                  count: otgData.purchaseOrders.filter((p) => p.status === 'Pending').length,
+                },
+                {
+                  id: 'Accepted',
+                  label: 'Accepted',
+                  count: otgData.purchaseOrders.filter((p) => p.status === 'Accepted').length,
+                },
+                {
+                  id: 'Rejected',
+                  label: 'Rejected',
+                  count: otgData.purchaseOrders.filter((p) => p.status === 'Rejected').length,
+                },
+              ]}
+            />
 
             <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
               {otgData.purchaseOrders
@@ -390,11 +456,11 @@ export const V7OtgWorkspace: React.FC<V7OtgWorkspaceProps> = ({
                   <V6TransactionRow
                     key={po.id}
                     reference={po.poNumber}
-                    title={po.materialDescription || po.categoryName || 'Purchase Order Item'}
-                    subtitle={`${po.quantity} · ${po.totalValue} · Delivery: ${po.deliveryDate}`}
+                    title={po.itemSummary || 'Purchase Order Item'}
+                    subtitle={`${po.lineCount} lines · ${po.totalValue} · Due: ${po.deliveryDueDate}`}
                     accountName={getAccountName(po.originAccountId)}
                     buyerName={po.originBuyerName}
-                    plantLocation={po.originPlant}
+                    plantLocation={po.originPlant || po.plantName}
                     accountCode={po.originAccountCode}
                     statusText={po.status}
                     statusTone={getPoStatusTone(po.status)}
@@ -443,43 +509,55 @@ export const V7OtgWorkspace: React.FC<V7OtgWorkspaceProps> = ({
 
         {!isLoading && mainTab === 'delivery' && (
           <div className="space-y-3">
-            <div className="flex items-center gap-1.5 overflow-x-auto thin-scrollbar pb-1">
-              {(['all', 'Upcoming', 'Today', 'Overdue'] as const).map((sf) => (
-                <button
-                  key={sf}
-                  type="button"
-                  onClick={() => setDeliverySubFilter(sf)}
-                  className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg transition-colors whitespace-nowrap ${
-                    deliverySubFilter === sf
-                      ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  {sf} ({sf === 'all' ? otgData.deliverySchedules.length : otgData.deliverySchedules.filter((d) => d.status === sf).length})
-                </button>
-              ))}
-            </div>
+            <PermissionAwareSubFilter
+              activeId={deliverySubFilter}
+              onChange={(id) => setDeliverySubFilter(id as typeof deliverySubFilter)}
+              options={[
+                { id: 'all', label: 'All', count: otgData.deliverySchedules.length },
+                {
+                  id: 'Upcoming',
+                  label: 'Upcoming',
+                  count: otgData.deliverySchedules.filter((d) => matchDeliveryStatus(d.status, 'Upcoming')).length,
+                },
+                {
+                  id: 'Due',
+                  label: 'Due',
+                  count: otgData.deliverySchedules.filter((d) => matchDeliveryStatus(d.status, 'Due')).length,
+                },
+                {
+                  id: 'Overdue',
+                  label: 'Overdue',
+                  count: otgData.deliverySchedules.filter((d) => matchDeliveryStatus(d.status, 'Overdue')).length,
+                },
+              ]}
+            />
 
             <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
               {otgData.deliverySchedules
-                .filter((d) => (deliverySubFilter === 'all' ? true : d.status === deliverySubFilter))
+                .filter((d) => matchDeliveryStatus(d.status, deliverySubFilter))
                 .map((ds) => (
                   <V6TransactionRow
                     key={ds.id}
-                    reference={ds.poNumber}
-                    title={ds.materialDescription}
-                    subtitle={`Scheduled: ${ds.scheduleDate} · Qty: ${ds.qty}`}
+                    reference={ds.scheduleNo || ds.poNumber}
+                    title={ds.materialName || ds.materialCode}
+                    subtitle={`PO ${ds.poNumber} · Due: ${ds.dueDate} · Qty: ${ds.scheduledQty} ${ds.uom}`}
                     accountName={getAccountName(ds.originAccountId)}
                     buyerName={ds.originBuyerName}
-                    plantLocation={ds.plant}
+                    plantLocation={ds.originPlant || ds.plant}
                     accountCode={ds.originAccountCode}
-                    statusText={ds.status}
+                    statusText={ds.status === 'Today' ? 'Due' : ds.status === 'Future' ? 'Upcoming' : ds.status}
                     statusTone={getDeliveryTone(ds.status)}
                     actionsSlot={
                       <div className="flex items-center gap-2 pt-1 w-full">
                         <button
                           type="button"
-                          onClick={() => setAsnDraft({ poNumber: ds.poNumber, accountId: ds.originAccountId, invoiceEnabled: true })}
+                          onClick={() =>
+                            setAsnDraft({
+                              poNumber: ds.poNumber,
+                              accountId: ds.originAccountId,
+                              invoiceEnabled: true,
+                            })
+                          }
                           className="px-2.5 py-1 text-[11px] font-semibold bg-[#1F3965] text-white rounded hover:bg-[#16294a]"
                         >
                           Create ASN
@@ -494,35 +572,51 @@ export const V7OtgWorkspace: React.FC<V7OtgWorkspaceProps> = ({
 
         {!isLoading && mainTab === 'asn' && (
           <div className="space-y-3">
-            <div className="flex items-center gap-1.5 overflow-x-auto thin-scrollbar pb-1">
-              {(['all', 'Draft', 'Pending', 'In transit', 'GRN created'] as const).map((sf) => (
-                <button
-                  key={sf}
-                  type="button"
-                  onClick={() => setAsnSubFilter(sf)}
-                  className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg transition-colors whitespace-nowrap ${
-                    asnSubFilter === sf
-                      ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  {sf} ({sf === 'all' ? otgData.asns.length : otgData.asns.filter((a) => a.status === sf).length})
-                </button>
-              ))}
-            </div>
+            <PermissionAwareSubFilter
+              activeId={asnSubFilter}
+              onChange={(id) => setAsnSubFilter(id as typeof asnSubFilter)}
+              options={[
+                { id: 'all', label: 'All', count: otgData.asns.length },
+                {
+                  id: 'Draft',
+                  label: 'Draft',
+                  count: otgData.asns.filter((a) => matchAsnStatus(a.status, 'Draft')).length,
+                },
+                {
+                  id: 'Pending',
+                  label: 'Pending',
+                  count: otgData.asns.filter((a) => matchAsnStatus(a.status, 'Pending')).length,
+                },
+                {
+                  id: 'Dispatched',
+                  label: 'Dispatched',
+                  count: otgData.asns.filter((a) => matchAsnStatus(a.status, 'Dispatched')).length,
+                },
+                {
+                  id: 'In Transit',
+                  label: 'In Transit',
+                  count: otgData.asns.filter((a) => matchAsnStatus(a.status, 'In Transit')).length,
+                },
+                {
+                  id: 'GRN Completed',
+                  label: 'GRN Completed',
+                  count: otgData.asns.filter((a) => matchAsnStatus(a.status, 'GRN Completed')).length,
+                },
+              ]}
+            />
 
             <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
               {otgData.asns
-                .filter((a) => (asnSubFilter === 'all' ? true : a.status === asnSubFilter))
+                .filter((a) => matchAsnStatus(a.status, asnSubFilter))
                 .map((asn) => (
                   <V6TransactionRow
                     key={asn.id}
                     reference={asn.asnNumber}
                     title={`PO ${asn.poNumber} · Invoice ${asn.invoiceNo}`}
-                    subtitle={`Dispatched: ${asn.dispatchDate} · Qty: ${asn.qty}`}
+                    subtitle={`Dispatched: ${asn.dispatchDate} · Qty: ${asn.qtyDispatched} ${asn.uom}`}
                     accountName={getAccountName(asn.originAccountId)}
                     buyerName={asn.originBuyerName}
-                    plantLocation={asn.plant}
+                    plantLocation={asn.originPlant}
                     accountCode={asn.originAccountCode}
                     statusText={asn.status}
                     statusTone={getAsnTone(asn.status)}
@@ -535,21 +629,19 @@ export const V7OtgWorkspace: React.FC<V7OtgWorkspaceProps> = ({
         {!isLoading && mainTab === 'quality' && (
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 overflow-x-auto thin-scrollbar pb-1">
-                {(['all', 'External', 'Internal', 'Joint'] as const).map((sf) => (
-                  <button
-                    key={sf}
-                    type="button"
-                    onClick={() => setQualitySubFilter(sf)}
-                    className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg transition-colors whitespace-nowrap ${
-                      qualitySubFilter === sf
-                        ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    {sf}
-                  </button>
-                ))}
+              <div className="min-w-0 flex-1">
+                <PermissionAwareSubFilter
+                  activeId={qualitySubFilter}
+                  onChange={(id) => setQualitySubFilter(id as typeof qualitySubFilter)}
+                  options={[
+                    { id: 'all', label: 'All' },
+                    ...(otgSubPerms.externalInspection
+                      ? [{ id: 'External', label: 'External Inspection' }]
+                      : []),
+                    ...(otgSubPerms.internalQA ? [{ id: 'Internal', label: 'Internal QA' }] : []),
+                    ...(otgSubPerms.jointQA ? [{ id: 'Joint', label: 'Joint QA' }] : []),
+                  ]}
+                />
               </div>
               <button
                 type="button"
@@ -563,7 +655,7 @@ export const V7OtgWorkspace: React.FC<V7OtgWorkspaceProps> = ({
 
             <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
               {otgData.inspections
-                .filter((ins) => (qualitySubFilter === 'all' ? true : ins.type === qualitySubFilter))
+                .filter((ins) => matchQualityType(ins.type, qualitySubFilter))
                 .map((ins) => (
                   <V6TransactionRow
                     key={ins.id}

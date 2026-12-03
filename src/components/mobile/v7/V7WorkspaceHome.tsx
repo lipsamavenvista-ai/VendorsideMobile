@@ -9,7 +9,6 @@ import {
   PackageCheck,
   RefreshCw,
   Sun,
-  Truck,
 } from 'lucide-react';
 import { useAccountContext } from '../../../context/AccountContext';
 import { MobileScreenId, PrimaryModule, V3RecentActivityItem } from '../../../types/vendx';
@@ -95,10 +94,12 @@ export const V7WorkspaceHome: React.FC<V7WorkspaceHomeProps> = ({
             <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">|</span>
             <div className="min-w-0">
               <h1 className="text-sm font-bold text-slate-900 dark:text-slate-50 tracking-tight leading-none truncate">
-                Contextual Home
+                Welcome, {userProfile.fullName.split(' ')[0]}
               </h1>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight mt-0.5 truncate">
-                {userProfile.fullName} · {userProfile.vendorCompanyName}
+                {selectedAccount
+                  ? `${selectedAccount.vendorCompanyName} · ${selectedAccount.accountId}`
+                  : `${accounts.length} linked accounts · All Accounts`}
               </p>
             </div>
           </div>
@@ -192,6 +193,13 @@ export const V7WorkspaceHome: React.FC<V7WorkspaceHomeProps> = ({
           </div>
         ) : (
           <>
+            <section aria-label="Welcome" className="space-y-1">
+              <p className="text-[13px] text-slate-700 dark:text-slate-300 leading-snug">
+                Your cross-account workspace is ready. Review RFQs, POs, ASNs and auctions without
+                switching accounts first.
+              </p>
+            </section>
+
             {/* 1. Business Summary */}
             <section aria-label="Business Overview" className="space-y-1.5">
               <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-0.5">
@@ -227,7 +235,7 @@ export const V7WorkspaceHome: React.FC<V7WorkspaceHomeProps> = ({
                   >
                     <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Pending POs</div>
                     <div className="text-[20px] font-bold text-[#0f172a] dark:text-slate-100 tabular-nums tracking-tight mt-0.5">
-                      {dashboard.kpis.pendingPos}
+                      {dashboard.kpis.pendingPurchaseOrders}
                     </div>
                     <div className="text-[10px] text-amber-600 dark:text-amber-400 mt-0.5 font-medium">
                       Require acknowledgment

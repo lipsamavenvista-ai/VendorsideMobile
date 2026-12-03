@@ -174,15 +174,6 @@ export const MobileShell: React.FC<MobileShellProps> = ({
       ['v5-home', 'auction-detail'],
       ['v5-home', 'v5-otg'],
       ['v5-otg', 'otg-po-detail'],
-      ['v6-home', 'transaction-detail'],
-      ['v6-home', 'otg-po-detail'],
-      ['v6-home', 'auction-detail'],
-      ['v6-home', 'v6-otg'],
-      ['v6-home', 'v6-register'],
-      ['v6-home', 'v6-auction'],
-      ['v6-otg', 'otg-po-detail'],
-      ['v6-register', 'transaction-detail'],
-      ['v6-auction', 'auction-detail'],
       ['v7-home', 'transaction-detail'],
       ['v7-home', 'otg-po-detail'],
       ['v7-home', 'auction-detail'],
@@ -211,15 +202,11 @@ export const MobileShell: React.FC<MobileShellProps> = ({
       activeScreen === 'v3-home' ||
       activeScreen === 'v4-home' ||
       activeScreen === 'v5-home' ||
-      activeScreen === 'v6-home' ||
       activeScreen === 'v7-home' ||
       (activeScreen === 'v4-otg' && prevScreen === 'otg-po-detail') ||
       (activeScreen === 'v5-otg' && prevScreen === 'otg-po-detail') ||
-      (activeScreen === 'v6-otg' && prevScreen === 'otg-po-detail') ||
       (activeScreen === 'v7-otg' && prevScreen === 'otg-po-detail') ||
-      (activeScreen === 'v6-register' && prevScreen === 'transaction-detail') ||
       (activeScreen === 'v7-register' && prevScreen === 'transaction-detail') ||
-      (activeScreen === 'v6-auction' && prevScreen === 'auction-detail') ||
       (activeScreen === 'v7-auction' && prevScreen === 'auction-detail') ||
       (activeScreen === 'otg-dashboard' && prevScreen.startsWith('otg-')) ||
       prevScreen === 'account-profile' ||
@@ -244,12 +231,10 @@ export const MobileShell: React.FC<MobileShellProps> = ({
     experienceVersion === 'v3' ||
     experienceVersion === 'v4' ||
     experienceVersion === 'v5' ||
-    experienceVersion === 'v6' ||
     experienceVersion === 'v7';
   const isUnifiedSurface =
     experienceVersion === 'v4' ||
     experienceVersion === 'v5' ||
-    experienceVersion === 'v6' ||
     experienceVersion === 'v7';
 
   const permissions = isModuleFirst
@@ -360,11 +345,6 @@ export const MobileShell: React.FC<MobileShellProps> = ({
   const isV4OtgScreen = activeScreen === 'v4-otg';
   const isV5HomeScreen = activeScreen === 'v5-home';
   const isV5OtgScreen = activeScreen === 'v5-otg';
-  const isV6Screen =
-    activeScreen === 'v6-home' ||
-    activeScreen === 'v6-otg' ||
-    activeScreen === 'v6-register' ||
-    activeScreen === 'v6-auction';
   const isV7Screen =
     activeScreen === 'v7-home' ||
     activeScreen === 'v7-otg' ||
@@ -377,7 +357,6 @@ export const MobileShell: React.FC<MobileShellProps> = ({
     isV4OtgScreen ||
     isV5HomeScreen ||
     isV5OtgScreen ||
-    isV6Screen ||
     isV7Screen;
 
   const isDetailScreen =
@@ -605,31 +584,51 @@ export const MobileShell: React.FC<MobileShellProps> = ({
     {
       section: 'Workspaces & Accounts',
       label:
-        experienceVersion === 'v5'
-          ? 'Procurement Control Center'
-          : experienceVersion === 'v4'
-            ? 'My Work Smart Home'
-            : experienceVersion === 'v3'
-              ? 'Global Overview Home'
-              : 'Your Workspaces (Switch Account)',
-      screen:
-        experienceVersion === 'v5'
-          ? 'v5-home'
-          : experienceVersion === 'v4'
-            ? 'v4-home'
-            : experienceVersion === 'v3'
-              ? 'v3-home'
-              : 'vendor-workspace',
+        experienceVersion === 'v7'
+            ? 'Contextual Home'
+            : experienceVersion === 'v5'
+              ? 'Procurement Control Center'
+              : experienceVersion === 'v4'
+                ? 'My Work Smart Home'
+                : experienceVersion === 'v3'
+                  ? 'Global Overview Home'
+                  : 'Your Workspaces (Switch Account)',
+      screen: (experienceVersion === 'v7'
+          ? 'v7-home'
+          : experienceVersion === 'v5'
+            ? 'v5-home'
+            : experienceVersion === 'v4'
+              ? 'v4-home'
+              : experienceVersion === 'v3'
+                ? 'v3-home'
+                : 'vendor-workspace') as MobileScreenId,
       module: experienceVersion === 'v1' ? activeModule : 'home',
       icon: <Building2 style={smallIconSx} />,
       meta: `${accounts.length} linked vendor accounts`,
     },
+    ...(permissions.notifications
+      ? [
+          {
+            section: 'Workspaces & Accounts',
+            label: 'Notifications',
+            screen: 'notifications' as MobileScreenId,
+            module: activeModule,
+            icon: <Bell style={smallIconSx} />,
+            meta:
+              unreadNotifications > 0
+                ? `${unreadNotifications} unread`
+                : 'Alerts & inbox',
+          },
+        ]
+      : []),
     ...(permissions.eSourcing
       ? [
           {
             section: 'E-Sourcing',
             label: 'Transaction Register',
-            screen: 'transaction-register' as MobileScreenId,
+            screen: (experienceVersion === 'v7'
+                ? 'v7-register'
+                : 'transaction-register') as MobileScreenId,
             module: 'esourcing' as PrimaryModule,
             icon: <FileSpreadsheet style={smallIconSx} />,
             meta: 'RFQs & Quotations',
@@ -641,7 +640,9 @@ export const MobileShell: React.FC<MobileShellProps> = ({
           {
             section: 'E-Sourcing',
             label: 'Auctions (Ongoing & Completed)',
-            screen: 'auction-list' as MobileScreenId,
+            screen: (experienceVersion === 'v7'
+                ? 'v7-auction'
+                : 'auction-list') as MobileScreenId,
             module: 'auction' as PrimaryModule,
             icon: <Gavel style={smallIconSx} />,
             meta: `${activeAccount?.activity.activeAuctions ?? 0} active events`,
@@ -653,7 +654,13 @@ export const MobileShell: React.FC<MobileShellProps> = ({
           {
             section: 'Order to GRN',
             label: 'OTG Dashboard',
-            screen: 'otg-dashboard' as MobileScreenId,
+            screen: (experienceVersion === 'v7'
+                ? 'v7-otg'
+                : experienceVersion === 'v5'
+                  ? 'v5-otg'
+                  : experienceVersion === 'v4'
+                    ? 'v4-otg'
+                    : 'otg-dashboard') as MobileScreenId,
             module: 'otg' as PrimaryModule,
             icon: <PackageCheck style={smallIconSx} />,
             meta: 'PO, DS, ASN KPIs',
@@ -661,7 +668,9 @@ export const MobileShell: React.FC<MobileShellProps> = ({
           {
             section: 'Order to GRN',
             label: 'Purchase Order',
-            screen: 'otg-purchase-orders' as MobileScreenId,
+            screen: (experienceVersion === 'v7'
+                ? 'v7-otg'
+                : 'otg-purchase-orders') as MobileScreenId,
             module: 'otg' as PrimaryModule,
             icon: <FileText style={smallIconSx} />,
             meta: `${otgMetrics.poStages.total} total · ${otgMetrics.poStages.pending} pending`,
@@ -1160,13 +1169,15 @@ export const MobileShell: React.FC<MobileShellProps> = ({
               <ListItemButton
                 onClick={() =>
                   handleSelectScreen(
-                    experienceVersion === 'v5'
-                      ? 'v5-home'
-                      : experienceVersion === 'v4'
-                        ? 'v4-home'
-                        : experienceVersion === 'v3'
-                          ? 'v3-home'
-                          : 'vendor-workspace',
+                    experienceVersion === 'v7'
+                      ? 'v7-home'
+                      : experienceVersion === 'v5'
+                          ? 'v5-home'
+                          : experienceVersion === 'v4'
+                            ? 'v4-home'
+                            : experienceVersion === 'v3'
+                              ? 'v3-home'
+                              : 'vendor-workspace',
                     experienceVersion === 'v1' ? activeModule : 'home'
                   )
                 }
@@ -1177,22 +1188,26 @@ export const MobileShell: React.FC<MobileShellProps> = ({
                 </ListItemIcon>
                 <ListItemText
                   primary={
-                    experienceVersion === 'v5'
-                      ? 'Procurement Control Center'
-                      : experienceVersion === 'v4'
-                        ? 'My Work Smart Home'
-                        : experienceVersion === 'v3'
-                          ? 'Global Overview Home'
-                          : 'Your Workspaces'
+                    experienceVersion === 'v7'
+                      ? 'Contextual Home'
+                      : experienceVersion === 'v5'
+                          ? 'Procurement Control Center'
+                          : experienceVersion === 'v4'
+                            ? 'My Work Smart Home'
+                            : experienceVersion === 'v3'
+                              ? 'Global Overview Home'
+                              : 'Your Workspaces'
                   }
                   secondary={
-                    experienceVersion === 'v5'
-                      ? `${accounts.length} linked accounts · Stage & status flow`
-                      : experienceVersion === 'v4'
-                        ? `${accounts.length} linked accounts · Action-first`
-                        : experienceVersion === 'v3'
-                          ? `${accounts.length} linked accounts · Module-first`
-                          : `Browse all ${accounts.length} linked accounts`
+                    experienceVersion === 'v7'
+                      ? `${accounts.length} linked accounts · Contextual modules`
+                      : experienceVersion === 'v5'
+                          ? `${accounts.length} linked accounts · Stage & status flow`
+                          : experienceVersion === 'v4'
+                            ? `${accounts.length} linked accounts · Action-first`
+                            : experienceVersion === 'v3'
+                              ? `${accounts.length} linked accounts · Module-first`
+                              : `Browse all ${accounts.length} linked accounts`
                   }
                   slotProps={{
                     primary: { variant: 'body2', sx: { fontWeight: 500 } },
@@ -1218,7 +1233,6 @@ export const MobileShell: React.FC<MobileShellProps> = ({
                       { id: 'v3' as const, label: 'Version 3' },
                       { id: 'v4' as const, label: 'Version 4' },
                       { id: 'v5' as const, label: 'Version 5' },
-                      { id: 'v6' as const, label: 'Version 6' },
                       { id: 'v7' as const, label: 'Version 7' },
                     ]
                   ).map((ver) => (
